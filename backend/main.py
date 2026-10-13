@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from backend.models import Player
 from backend.services.player_service import ( get_all_players, get_player_by_id, )
