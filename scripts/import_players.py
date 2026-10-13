@@ -30,17 +30,17 @@ COLUMN_MAPPING = {
 
 def import_players():
     players_df = pd.read_csv(INPUT_FILE)
-    players = players_df[list(COLUMN_MAPPING.keys())].copy()
-    players = players.rename(columns=COLUMN_MAPPING)
+    cleaned_df = players_df[list(COLUMN_MAPPING.keys())].copy()
+    cleaned_df = cleaned_df.rename(columns=COLUMN_MAPPING)
     
-    players["fg_pct"] = players["fg_pct"] * 100
-    players["ft_pct"] = players["ft_pct"] * 100
+    cleaned_df["fg_pct"] = cleaned_df["fg_pct"] * 100
+    cleaned_df["ft_pct"] = cleaned_df["ft_pct"] * 100
     
-    return players
+    return cleaned_df
 
 if __name__ == "__main__":
-    players = import_players()
+    cleaned_df = import_players()
    
-    print(players.head())
-    print(f"\nDataset shape: {players.shape}")
-    print(f"Total players: {len(players)}")
+    print(cleaned_df.head())
+    print(f"\nDataset shape: {cleaned_df.shape}")
+    print(f"Total players: {len(cleaned_df)}")
