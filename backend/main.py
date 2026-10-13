@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from backend.models import Player
+
 app = FastAPI(
     title="LeagueWinner API",
     description="AI fantasy basketball analysis",
@@ -42,6 +44,6 @@ players = [
 ]
 
 
-@app.get("/players")
+@app.get("/players", response_model=list[Player])
 def get_players():
     return players
