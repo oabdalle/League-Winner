@@ -36,6 +36,16 @@ COLUMN_MAPPING = {
 
 def import_players():
     players_df = pd.read_csv(INPUT_FILE)
+
+    duplicate_players = players_df.duplicated(subset=["PLAYER_ID"]).sum()
+
+    if duplicate_players > 0:
+        raise ValueError(f"Duplicate players found: {duplicate_players}")
+
+    missing_values = players_df[list(COLUMN_MAPPING.keys())].isna().sum()
+    
+    if missing_values.sum() > 0:
+        raise ValueError(f"Missing values detected:\n{missing_values[missing_values > 0]}")
     
     cleaned_df = players_df[list(COLUMN_MAPPING.keys())].copy()
     cleaned_df = cleaned_df.rename(columns=COLUMN_MAPPING)
