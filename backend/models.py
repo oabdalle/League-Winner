@@ -5,7 +5,7 @@ class Player(BaseModel):
     id: int
     name: str
     team: str
-    
+
     games_played: int = Field(ge=0)
     points: float = Field(ge=0)
     rebounds: float = Field(ge=0)
@@ -21,3 +21,7 @@ class Player(BaseModel):
     ft_attempted: float = Field(ge=0)
     ft_made: float = Field(ge=0)
     ft_pct: float = Field(ge=0, le=100)
+
+
+class ChatRequest(BaseModel):
+    prompt: str
