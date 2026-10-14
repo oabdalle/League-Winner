@@ -15,27 +15,27 @@ def test_get_all_players():
     players = response.json()
 
     assert isinstance(players, list)
-    assert len(players) == 3
+    assert len(players) == 569
 
 def test_get_player_by_id():
-    response = client.get("/player/1")
+    response = client.get("/player/1630639")
 
     assert response.status_code == 200
 
     player = response.json()
 
     assert isinstance(player, dict)
-    assert player["id"] == 1
-    assert player["name"] == "Nikola Jokic"
+    assert player["id"] == 1630639
+    assert player["name"] == "A.J. Lawson"
 
 def test_get_player_by_id_not_found():
-    response = client.get("/player/1999")
+    players = client.get("/players").json()
+    missing_id = max(player["id"] for player in players) + 1
+
+    response = client.get(f"/player/{missing_id}")
 
     assert response.status_code == 404
-
-    error_response = response.json()
-
-    assert error_response["detail"] == "Player not found"
+    assert response.json()["detail"] == "Player not found"
 
 def test_get_player_by_invalid_id():
     response = client.get("/player/ABC")
