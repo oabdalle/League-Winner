@@ -5,7 +5,8 @@ from backend.services.player_service import (
     get_all_players,
     get_player_by_id,
 )
-from backend.services.ai_service import generate_response
+from backend.services.ai_service import generate_response, analyze_player
+from backend.services.analytics_service import get_player_category_ranks
 import json
 
 app = FastAPI(
@@ -43,3 +44,21 @@ def ai_chat(load: ChatRequest):
     prompt = load.prompt
     response = generate_response(prompt)
     return {"response": response}
+
+
+@app.get("/player/{player_id}/analysis", response_model=dict)
+def get_player_analysis(player_id: int):
+    ranks = get_player_category_ranks(player_id)
+
+    if ranks is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+
+    message = analyze_player(player_id)
+
+    result = {
+        "player_id": player_id,
+        "category_ranks": ranks,
+        "analysis": message,
+    }
+
+    return result
