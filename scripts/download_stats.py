@@ -1,16 +1,12 @@
-
 from pathlib import Path
 
 from nba_api.stats.endpoints import leaguedashplayerstats
-
 
 SEASON = "2024-25"
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-OUTPUT_FILE = (
-    PROJECT_ROOT / "data" / "raw" / "nba_2024_25.csv"
-)
+OUTPUT_FILE = PROJECT_ROOT / "data" / "raw" / "nba_2024_25.csv"
 
 
 def download_player_stats():
@@ -35,6 +31,7 @@ def download_player_stats():
     print(f"Downloaded {len(players_df)} player records.")
     print(f"Saved to: {OUTPUT_FILE}")
     print(players_df.head())
+
 
 if __name__ == "__main__":
     download_player_stats()

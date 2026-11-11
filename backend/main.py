@@ -62,3 +62,13 @@ def get_player_analysis(player_id: int):
     }
 
     return result
+
+
+@app.get("/player/{player_id}/ranks")
+def get_player_ranks(player_id: int):
+    ranks = get_player_category_ranks(player_id)
+
+    if ranks is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+
+    return {"player_id": player_id, "category_ranks": ranks}
