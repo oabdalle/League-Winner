@@ -21,6 +21,7 @@ def generate_response(prompt: str) -> str:
                 "content": prompt,
             },
         ],
+        options={"temperature": 0, "seed": 42},
     )
     return response.message.content
 
@@ -107,13 +108,16 @@ def analyze_player(player_id: int) -> str:
     If the player has no clear statistical strengths, explicitly state that
     no standout category strengths are evident.
     Do not present average or below-average production as a strength.
+    If there are no strengths to be listed, cut out this section entirely rather then leaving a blank section
     
     Category Weaknesses:
     Identify categories where the player performs poorly relative to the dataset.
+    If there are no strengths to be listed, cut out this section entirely rather then leaving a blank section
+
 
     Fantasy Basketball Verdict:
     Explain the player's overall 9-category fantasy usefulness and the
-    limitations of the available evidence.
+    limitations of the available evidence. Name this category verdict everytime
 
     Keep the analysis concise and evidence-based.
     """
