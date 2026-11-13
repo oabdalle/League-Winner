@@ -139,7 +139,7 @@ try:
                     st.metric("Blocks", compare_data["blocks"])
                     st.metric("3-Pointers Made", compare_data["threes_made"])
 
-                st.markdown("**Category Ranks** (lower is better)")
+                st.markdown("**Category Ranks Comparison** (lower is better)")
                 wins = {selected_player: 0, compare_player: 0}
                 rank_rows = []
 
