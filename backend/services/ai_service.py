@@ -117,9 +117,11 @@ def analyze_player(player_id: int) -> str:
 
     Fantasy Basketball Verdict:
     Explain the player's overall 9-category fantasy usefulness and the
-    limitations of the available evidence. Name this category verdict everytime
+    limitations of the available evidence. 
+    Dictate their stats and explain how they might fit into a fantasy basketball roster based on the supplied data.
+    Name this category "verdict" everytime.
 
-    Keep the analysis concise and evidence-based.
+    Keep the analysis limited to a paragraph and ensure it is evidence-based.
     """
 
     response = generate_response(prompt)
