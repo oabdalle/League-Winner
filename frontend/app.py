@@ -19,6 +19,18 @@ def load_players():
     response.raise_for_status()
     return response.json()
 
+@st.cache_data
+def load_player(player_id):
+    response = requests.get(f"{API_BASE_URL}/player/{player_id}", timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+
+@st.cache_data
+def load_ranks(player_id):
+    response = requests.get(f"{API_BASE_URL}/player/{player_id}/ranks", timeout=10)
+    response.raise_for_status()
+    return response.json()["category_ranks"]
 
 try:
     players = load_players()
@@ -93,6 +105,67 @@ try:
             "Rankings are based on 569 NBA players from the "
             "2024–25 regular season. Rank 1 is best."
         )
+
+        if st.toggle("Compare with another player"):
+            compare_player = st.selectbox(
+                "Compare with",
+                options=[name for name in player_options if name != selected_player],
+                index=None,
+                placeholder="Search for a Player...",
+                key="compare_player",
+            )
+
+            if compare_player:
+                compare_id = player_options[compare_player]
+                compare_data = load_player(compare_id)
+                compare_ranks = load_ranks(compare_id)
+
+                st.divider()
+                st.subheader(compare_data["name"])
+                st.write(f"Team: {compare_data['team']}")
+                st.write(f"Games Played: {compare_data['games_played']}")
+
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    st.metric("Points", compare_data["points"])
+                    st.metric("Rebounds", compare_data["rebounds"])
+
+                with col2:
+                    st.metric("Assists", compare_data["assists"])
+                    st.metric("Steals", compare_data["steals"])
+
+                with col3:
+                    st.metric("Blocks", compare_data["blocks"])
+                    st.metric("3-Pointers Made", compare_data["threes_made"])
+
+                st.markdown("**Category Ranks** (lower is better)")
+                wins = {selected_player: 0, compare_player: 0}
+                rank_rows = []
+
+                for category, rank in category_ranks.items():
+                    other_rank = compare_ranks.get(category)
+                    edge = "Tie"
+                    if other_rank is not None and rank != other_rank:
+                        edge = selected_player if rank < other_rank else compare_player
+                        wins[edge] += 1
+
+                    rank_rows.append(
+                        {
+                            "Category": category_labels.get(category, category),
+                            selected_player: rank,
+                            compare_player: other_rank,
+                            "Edge": edge,
+                        }
+                    )
+
+                st.dataframe(rank_rows, hide_index=True, use_container_width=True)
+                st.caption(
+                    f"{selected_player} leads {wins[selected_player]} categories, "
+                    f"{compare_player} leads {wins[compare_player]}."
+                )
+
+            st.divider()
 
         st.divider()
         st.subheader("AI Fantasy Analysis")
