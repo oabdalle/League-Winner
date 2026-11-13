@@ -165,8 +165,6 @@ try:
                     f"{compare_player} leads {wins[compare_player]}."
                 )
 
-            st.divider()
-
         st.divider()
         st.subheader("AI Fantasy Analysis")
 
