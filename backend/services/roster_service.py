@@ -104,3 +104,18 @@ def classify_roster_categories(
         classifications[category] = classification
 
     return classifications
+
+
+def get_roster_analysis(player_ids: list[int]) -> dict:
+
+    roster_stats = calculate_roster_stats(player_ids)
+
+    roster_scores = calculate_roster_balance(player_ids)
+
+    classifications = classify_roster_categories(roster_scores)
+
+    return {
+        "roster_stats": roster_stats,
+        "roster_scores": roster_scores,
+        "category_classifications": classifications,
+    }
