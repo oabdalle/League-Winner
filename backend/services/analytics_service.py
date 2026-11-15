@@ -170,7 +170,7 @@ def calculate_efficiency_impact(
     player_made = getattr(player, made)
     player_attempted = getattr(player, attempted)
 
-    return player_made / (player_attempted * league_percentage)
+    return player_made - (player_attempted * league_percentage)
 
 
 def calculate_shooting_z_scores(
