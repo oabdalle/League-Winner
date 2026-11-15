@@ -1,4 +1,4 @@
-from backend.services import player_service
+from backend.services import player_service, analytics_service
 from backend.models import Player
 
 
@@ -16,7 +16,7 @@ def get_rostered_players(player_ids: list[int]) -> list[Player] | None:
     return rostered_players
 
 
-def calculate_roster_stats(player_ids: list[int]):
+def calculate_roster_stats(player_ids: list[int]) -> dict[str, float]:
     rostered_players = get_rostered_players(player_ids)
 
     points = 0
@@ -58,3 +58,26 @@ def calculate_roster_stats(player_ids: list[int]):
         "fg_percentage": fg_percentage,
         "ft_percentage": ft_percentage,
     }
+
+
+def calculate_roster_balance(player_ids: list[int]) -> dict[str, float]:
+    rostered_players = get_rostered_players(player_ids)
+    all_players = player_service.get_all_players()
+
+    roster_scores = {}
+
+    for player in rostered_players:
+
+        player_score = analytics_service.calculate_player_category_z_scores(
+            player, all_players
+        )
+
+        for category, score in player_score.items:
+            roster_scores[category] = roster_scores.get(category, 0.0) + score
+
+    roster_size = len(rostered_players)
+
+    for category in roster_scores:
+        roster_scores[category] /= roster_size
+
+    return roster_scores
