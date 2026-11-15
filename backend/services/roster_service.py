@@ -81,3 +81,26 @@ def calculate_roster_balance(player_ids: list[int]) -> dict[str, float]:
         roster_scores[category] /= roster_size
 
     return roster_scores
+
+
+def classify_roster_categories(
+    roster_scores: dict[str, float],
+) -> dict[str, str] | None:
+
+    classifications = {}
+
+    for category, score in roster_scores.items():
+        if score >= 1.5:
+            classification = "elite"
+        elif score >= 0.75:
+            classification = "strong"
+        elif score > -0.75:
+            classification = "average"
+        elif score > -1.5:
+            classification = "weak"
+        else:
+            classification = "very weak"
+
+        classifications[category] = classification
+
+    return classifications
