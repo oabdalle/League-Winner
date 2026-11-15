@@ -5,13 +5,9 @@ import json
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-INPUT_FILE = (
-    PROJECT_ROOT / "data" / "raw" / "nba_2024_25.csv"
-)
+INPUT_FILE = PROJECT_ROOT / "data" / "raw" / "nba_2024_25.csv"
 
-OUTPUT_FILE = (
-    PROJECT_ROOT / "data" / "players.json"
-)
+OUTPUT_FILE = PROJECT_ROOT / "data" / "players.json"
 
 COLUMN_MAPPING = {
     "PLAYER_ID": "id",
@@ -34,6 +30,7 @@ COLUMN_MAPPING = {
     "FT_PCT": "ft_pct",
 }
 
+
 def import_players():
     players_df = pd.read_csv(INPUT_FILE)
 
@@ -43,13 +40,15 @@ def import_players():
         raise ValueError(f"Duplicate players found: {duplicate_players}")
 
     missing_values = players_df[list(COLUMN_MAPPING.keys())].isna().sum()
-    
+
     if missing_values.sum() > 0:
-        raise ValueError(f"Missing values detected:\n{missing_values[missing_values > 0]}")
-    
+        raise ValueError(
+            f"Missing values detected:\n{missing_values[missing_values > 0]}"
+        )
+
     cleaned_df = players_df[list(COLUMN_MAPPING.keys())].copy()
     cleaned_df = cleaned_df.rename(columns=COLUMN_MAPPING)
-    
+
     cleaned_df["fg_pct"] = (cleaned_df["fg_pct"] * 100).round(2)
     cleaned_df["ft_pct"] = (cleaned_df["ft_pct"] * 100).round(2)
     player_records = cleaned_df.to_dict(orient="records")
@@ -60,9 +59,7 @@ def import_players():
 if __name__ == "__main__":
     validated_players = import_players()
 
-    export_records = [
-        player.model_dump() for player in validated_players
-    ]
+    export_records = [player.model_dump() for player in validated_players]
 
     OUTPUT_FILE.parent.mkdir(
         parents=True,

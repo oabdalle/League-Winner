@@ -128,7 +128,7 @@ def get_roster_analysis(player_ids: list[int]) -> dict:
 
     classifications = classify_roster_categories(roster_scores)
 
-    relative_categories = get_rostered_players(roster_scores)
+    relative_categories = get_relative_roster_strengths(roster_scores)
 
     return {
         "roster_stats": roster_stats,
