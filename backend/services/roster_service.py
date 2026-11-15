@@ -72,7 +72,7 @@ def calculate_roster_balance(player_ids: list[int]) -> dict[str, float]:
             player, all_players
         )
 
-        for category, score in player_score.items:
+        for category, score in player_score.items():
             roster_scores[category] = roster_scores.get(category, 0.0) + score
 
     roster_size = len(rostered_players)
@@ -106,6 +106,20 @@ def classify_roster_categories(
     return classifications
 
 
+def get_relative_roster_strengths(
+    roster_scores: dict[str, float],
+) -> dict[str, dict[str, float]]:
+
+    sorted_categories = sorted(
+        roster_scores.items(), key=lambda item: item[1], reverse=True
+    )
+
+    return {
+        "strongest": dict(sorted_categories[:3]),
+        "weakest": dict(sorted_categories[-3:]),
+    }
+
+
 def get_roster_analysis(player_ids: list[int]) -> dict:
 
     roster_stats = calculate_roster_stats(player_ids)
@@ -114,8 +128,11 @@ def get_roster_analysis(player_ids: list[int]) -> dict:
 
     classifications = classify_roster_categories(roster_scores)
 
+    relative_categories = get_rostered_players(roster_scores)
+
     return {
         "roster_stats": roster_stats,
         "roster_scores": roster_scores,
         "category_classifications": classifications,
+        "relative_categories": relative_categories,
     }
