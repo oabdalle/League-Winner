@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 
-from backend.models import Player, ChatRequest, RosterRequest
+from backend.models import Player, ChatRequest, RosterRequest, StrategyQuestion
+from backend.services.rag_service import answer_strategy_question
 from backend.services.player_service import (
     get_all_players,
     get_player_by_id,
@@ -48,6 +49,13 @@ def ai_chat(load: ChatRequest):
     prompt = load.prompt
     response = generate_response(prompt)
     return {"response": response}
+
+@app.post("/strategy/ask", response_model=dict)
+def ask_strategy(request: StrategyQuestion):
+    try:
+        return answer_strategy_question(request.question)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 @app.get("/player/{player_id}/analysis", response_model=dict)

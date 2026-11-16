@@ -1,4 +1,5 @@
 
+from backend.services.retrieval_service import retrieve_strategy
 from ollama import chat
 
 
@@ -24,6 +25,11 @@ Rules:
   that limitation instead of filling the gap with general fantasy advice.
 - Combine information from multiple passages when it helps answer the question.
 - Keep answers concise and directly address the question.
+- Avoid repeating the same recommendation in multiple paragraphs.
+- Keep answers between 75 and 125 words.
+- Avoid repeating conclusions or limitations.
+- Start with a direct answer whenever possible.
+- If the context is insufficient, briefly explain what is missing.
 """
 
 
@@ -41,11 +47,9 @@ def answer_strategy_question(
     if not question or not question.strip():
         raise ValueError("Question cannot be empty.")
 
-    # Temporary dependency injection until the retrieval service is ready.
+    # Use the real retrieval function unless a mock is provided.
     if retriever is None:
-        raise NotImplementedError(
-            "A retrieval function must be provided until the retrieval service is implemented."
-        )
+        retriever = retrieve_strategy
 
     documents = retriever(question, top_k=TOP_K)
 
@@ -62,6 +66,7 @@ def answer_strategy_question(
     context_parts = []
     sources = []
 
+    # Build the context and source references.
     for index, document in enumerate(documents, start=1):
         text = document["text"]
         source = document["source"]
@@ -82,6 +87,7 @@ def answer_strategy_question(
             "content": text
         })
 
+    # Combine all retrieved documents into one context.
     context = "\n\n".join(context_parts)
 
     user_prompt = f"""
@@ -100,6 +106,7 @@ If the documents do not adequately answer the question, explain what
 information is missing rather than guessing.
 """
 
+    # Generate one answer using the complete retrieved context.
     response = chat(
         model=MODEL_NAME,
         messages=[

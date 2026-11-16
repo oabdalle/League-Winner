@@ -26,6 +26,16 @@ class Player(BaseModel):
 class ChatRequest(BaseModel):
     prompt: str
 
+class StrategyQuestion(BaseModel):
+    question: str = Field(min_length=1)
+
+    @field_validator("question")
+    @classmethod
+    def validate_question(cls, question: str):
+        if not question.strip():
+            raise ValueError("Question cannot be empty")
+
+        return question.strip()
 
 class RosterRequest(BaseModel):
     player_ids: list[int] = Field(min_length=12, max_length=15)
