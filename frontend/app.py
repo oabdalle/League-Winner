@@ -1,5 +1,7 @@
 import streamlit as st
 import requests
+import streamlit as st
+from frontend.services.strategy_api import ask_strategy
 
 st.set_page_config(page_title="LeagueWinner", page_icon="🏀", layout="wide")
 
@@ -48,7 +50,9 @@ def load_ranks(player_id):
     return response.json()["category_ranks"]
 
 
-player_tab, roster_tab = st.tabs(["Player Overview", "Roster Composition"])
+player_tab, roster_tab, ask_tab = st.tabs(
+    ["Player Overview", "Roster Composition", "Ask LeagueWinner"]
+)
 
 with player_tab:
     try:
@@ -306,3 +310,49 @@ with roster_tab:
 
     except requests.exceptions.RequestException as error:
         st.error(f"Error: {error}")
+
+with ask_tab:
+
+    st.header("Ask LeagueWinner!")
+
+    st.write(
+        "Ask questions about fantasy basketball strategy, "
+        "roster balancing, fantasy trades, drafting, and even punting."
+    )
+
+    question = st.text_area(
+        "Your question", placeholder="Should I punt...", key="rag_question"
+    )
+
+    if st.button("Ask LeagueWinner", key="ask_rag"):
+
+        if not question.strip():
+            st.warning("Please enter a question.")
+
+        else:
+            with st.spinner("Analyzing your question..."):
+
+                result = ask_strategy(question)
+
+                st.session_state["rag_result"] = result
+
+    if "rag_result" in st.session_state:
+
+        result = st.session_state["rag_result"]
+
+        if result["has_context"]:
+
+            st.subheader("LeagueWinner Analysis")
+
+            st.markdown(result["answer"])
+
+            st.subheader("Sources")
+
+            for source in result["sources"]:
+                st.write(f"{source['source']} — {source['title']}")
+
+        else:
+            st.info(
+                "LeagueWinner couldn't find enough relevant "
+                "information to answer this question."
+            )
