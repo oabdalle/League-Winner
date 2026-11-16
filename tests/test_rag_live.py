@@ -34,10 +34,7 @@ def mock_retriever(question, top_k=3):
 if __name__ == "__main__":
     question = "When should I consider punting assists in a 9-cat league?"
 
-    result = answer_strategy_question(
-        question,
-        retriever=mock_retriever,
-    )
+    result = answer_strategy_question(question)
 
     print("\nQUESTION:")
     print(question)
