@@ -47,22 +47,35 @@ def ai_chat(load: ChatRequest):
 
 
 @app.get("/player/{player_id}/analysis", response_model=dict)
-def get_player_analysis(player_id: int):
+def get_player_analysis(player_id: int, other_player_id: int | None = None):
     ranks = get_player_category_ranks(player_id)
 
     if ranks is None:
         raise HTTPException(status_code=404, detail="Player not found")
 
-    message = analyze_player(player_id)
+    if other_player_id is not None:
+        if other_player_id == player_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot compare a player with themselves",
+            )
+
+        if get_player_by_id(other_player_id) is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Comparison player not found",
+            )
+
+    message = analyze_player(player_id, other_player_id)
 
     result = {
         "player_id": player_id,
         "category_ranks": ranks,
+        "compared_with": other_player_id,
         "analysis": message,
     }
 
     return result
-
 
 @app.get("/player/{player_id}/ranks")
 def get_player_ranks(player_id: int):

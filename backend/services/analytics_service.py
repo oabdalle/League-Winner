@@ -1,6 +1,6 @@
 from backend.services import player_service
 
-FANTASY_CATEGORIES = {
+FANTASY_CATEGORIES = (
     "points",
     "rebounds",
     "assists",
@@ -10,7 +10,7 @@ FANTASY_CATEGORIES = {
     "fg_pct",
     "ft_pct",
     "turnovers",
-}
+)
 
 
 def get_category_rank(player_id: int, category: str) -> int | None:
