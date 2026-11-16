@@ -115,9 +115,67 @@ def get_relative_roster_strengths(
     )
 
     return {
+        "ranked_categories": {
+            category: {"rank": index, "score": score}
+            for index, (category, score) in enumerate(sorted_categories, start=1)
+        },
         "strongest": dict(sorted_categories[:3]),
         "weakest": dict(sorted_categories[-3:]),
     }
+
+
+def get_roster_category_contributors(player_ids: list[int]) -> dict[str, list[dict]]:
+
+    rostered_players = get_rostered_players(player_ids)
+
+    all_players = player_service.get_all_players()
+
+    contributions = {}
+
+    for player in rostered_players:
+
+        player_score = analytics_service.calculate_player_category_z_scores(
+            player, all_players
+        )
+
+        for category, score in player_score.items():
+            if category not in contributions:
+                contributions[category] = []
+
+            contributions[category].append(
+                {
+                    "player_id": player.id,
+                    "player_name": player.name,
+                    "category_score": score,
+                }
+            )
+
+    for category in contributions:
+        contributions[category].sort(
+            key=lambda player: player["category_score"], reverse=True
+        )
+
+    return contributions
+
+
+def get_roster_diagnostics(player_ids: list[int], relative_categories: dict) -> dict:
+    contributions = get_roster_category_contributors(player_ids)
+
+    ranked_categories = relative_categories["ranked_categories"]
+
+    diagnostics = {}
+
+    for category, category_data in ranked_categories.items():
+        players = contributions[category]
+
+        diagnostics[category] = {
+            "rank": category_data["rank"],
+            "score": category_data["score"],
+            "top_contributors": players[:3],
+            "bottom_contributors": list(reversed(players[-3:])),
+        }
+
+    return diagnostics
 
 
 def get_roster_analysis(player_ids: list[int]) -> dict:
@@ -130,9 +188,12 @@ def get_roster_analysis(player_ids: list[int]) -> dict:
 
     relative_categories = get_relative_roster_strengths(roster_scores)
 
+    roster_diagnostics = get_roster_diagnostics(player_ids, relative_categories)
+
     return {
         "roster_stats": roster_stats,
         "roster_scores": roster_scores,
         "category_classifications": classifications,
         "relative_categories": relative_categories,
+        "roster_diagnostics": roster_diagnostics,
     }
