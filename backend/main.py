@@ -1,11 +1,15 @@
 from fastapi import FastAPI, HTTPException
 
-from backend.models import Player, ChatRequest
+from backend.models import Player, ChatRequest, RosterRequest
 from backend.services.player_service import (
     get_all_players,
     get_player_by_id,
 )
-from backend.services.ai_service import generate_response, analyze_player
+from backend.services.ai_service import (
+    generate_response,
+    analyze_player,
+    analyze_roster,
+)
 from backend.services.analytics_service import get_player_category_ranks
 import json
 
@@ -72,3 +76,10 @@ def get_player_ranks(player_id: int):
         raise HTTPException(status_code=404, detail="Player not found")
 
     return {"player_id": player_id, "category_ranks": ranks}
+
+
+@app.post("/roster/analyze")
+def analyze_roster_endpoint(request: RosterRequest):
+    overview = analyze_roster(request.player_ids)
+
+    return {"analysis": overview}

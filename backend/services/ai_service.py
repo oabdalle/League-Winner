@@ -243,6 +243,14 @@ def analyze_roster(player_ids: list[int]) -> str:
     - Avoid repetitive explanations and unnecessary qualifications.
     - Do not include an introduction or conclusion outside
       the four required sections.
+    - Never mention the term "z-score" or describe the
+    underlying mathematical calculations in the response.
+
+    FORMATTING RULES:
+    - Use Markdown formatting.
+    - Each section heading must begin with "### ".
+    - Put a blank line after each heading.
+    - Do not place section headings and descriptions on the same line.
 
     RESPONSE FORMAT:
 
