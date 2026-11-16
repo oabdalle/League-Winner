@@ -3,7 +3,6 @@ from pathlib import Path
 
 from backend.models import Player
 
-
 DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "players.json"
 
 
@@ -12,6 +11,7 @@ def get_all_players() -> list[Player]:
         player_data = json.load(file)
 
     return [Player.model_validate(player) for player in player_data]
+
 
 def get_player_by_id(player_id: int) -> Player | None:
     players = get_all_players()

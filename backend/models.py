@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Player(BaseModel):
@@ -25,3 +25,15 @@ class Player(BaseModel):
 
 class ChatRequest(BaseModel):
     prompt: str
+
+
+class RosterRequest(BaseModel):
+    player_ids: list[int] = Field(min_length=12, max_length=15)
+
+    @field_validator("player_ids")
+    @classmethod
+    def validate_unique_players(cls, player_ids: list[int]):
+        if len(player_ids) != len(set(player_ids)):
+            raise ValueError("Duplicate players can not be drafted")
+
+        return player_ids
