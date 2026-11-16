@@ -60,22 +60,17 @@ def calculate_roster_stats(player_ids: list[int]) -> dict[str, float]:
     }
 
 
-def calculate_roster_balance(player_ids: list[int]) -> dict[str, float]:
-    rostered_players = get_rostered_players(player_ids)
-    all_players = player_service.get_all_players()
+def calculate_roster_balance(
+    player_scores: dict[int, dict[str, float]],
+) -> dict[str, float]:
 
     roster_scores = {}
 
-    for player in rostered_players:
-
-        player_score = analytics_service.calculate_player_category_z_scores(
-            player, all_players
-        )
-
+    for player_score in player_scores.values():
         for category, score in player_score.items():
             roster_scores[category] = roster_scores.get(category, 0.0) + score
 
-    roster_size = len(rostered_players)
+    roster_size = len(player_scores)
 
     for category in roster_scores:
         roster_scores[category] /= roster_size
@@ -124,27 +119,23 @@ def get_relative_roster_strengths(
     }
 
 
-def get_roster_category_contributors(player_ids: list[int]) -> dict[str, list[dict]]:
-
-    rostered_players = get_rostered_players(player_ids)
-
-    all_players = player_service.get_all_players()
+def get_roster_category_contributors(
+    player_scores: dict[int, dict[str, float]],
+) -> dict[str, list[dict]]:
 
     contributions = {}
 
-    for player in rostered_players:
+    for player_id, scores in player_scores.items():
 
-        player_score = analytics_service.calculate_player_category_z_scores(
-            player, all_players
-        )
+        player = player_service.get_player_by_id(player_id)
 
-        for category, score in player_score.items():
+        for category, score in scores.items():
             if category not in contributions:
                 contributions[category] = []
 
             contributions[category].append(
                 {
-                    "player_id": player.id,
+                    "player_id": player_id,
                     "player_name": player.name,
                     "category_score": score,
                 }
@@ -158,15 +149,31 @@ def get_roster_category_contributors(player_ids: list[int]) -> dict[str, list[di
     return contributions
 
 
-def get_roster_diagnostics(player_ids: list[int], relative_categories: dict) -> dict:
-    contributions = get_roster_category_contributors(player_ids)
+def get_roster_player_scores(player_ids: list[int]) -> dict[int, dict[str, float]]:
+
+    rostered_players = get_rostered_players(player_ids)
+    all_players = player_service.get_all_players()
+
+    player_scores = {}
+
+    for player in rostered_players:
+        player_scores[player.id] = analytics_service.calculate_player_category_z_scores(
+            player, all_players
+        )
+
+    return player_scores
+
+
+def get_roster_diagnostics(
+    contributors: dict[str, list[dict]], relative_categories: dict
+) -> dict:
 
     ranked_categories = relative_categories["ranked_categories"]
 
     diagnostics = {}
 
     for category, category_data in ranked_categories.items():
-        players = contributions[category]
+        players = contributors[category]
 
         diagnostics[category] = {
             "rank": category_data["rank"],
@@ -180,15 +187,19 @@ def get_roster_diagnostics(player_ids: list[int], relative_categories: dict) -> 
 
 def get_roster_analysis(player_ids: list[int]) -> dict:
 
+    player_scores = get_roster_player_scores(player_ids)
+
     roster_stats = calculate_roster_stats(player_ids)
 
-    roster_scores = calculate_roster_balance(player_ids)
+    roster_scores = calculate_roster_balance(player_scores)
 
     classifications = classify_roster_categories(roster_scores)
 
     relative_categories = get_relative_roster_strengths(roster_scores)
 
-    roster_diagnostics = get_roster_diagnostics(player_ids, relative_categories)
+    contributors = get_roster_category_contributors(player_scores)
+
+    roster_diagnostics = get_roster_diagnostics(contributors, relative_categories)
 
     return {
         "roster_stats": roster_stats,
