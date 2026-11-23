@@ -16,7 +16,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Points (PTS)
 
-**Why:** Low-scoring players gain value when rebounds, defensive stats, assists, and efficiency matter more than scoring.
+**Why:** In a punt-points build, scoring is deliberately deprioritized when evaluating players, although points still count in actual league matchups. This increases the relative value of players who contribute strongly in other categories, such as rebounds, assists, steals, blocks, and shooting efficiency. Defensive specialists and versatile low-scoring players can become more valuable because their limited scoring is no longer a major factor in their build-specific valuation.
 
 **Typical direction:** Defensive wings and productive centers; often overlaps with punt threes.
 
@@ -24,7 +24,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Rebounds (REB)
 
-**Why:** Guards and perimeter scorers become more valuable when their weak rebounding is ignored.
+**Why:** In a punt-rebounds build, rebounding is deliberately deprioritized when evaluating players, although rebounds still count in actual league matchups. This increases the relative value of guards and perimeter-oriented players who contribute strongly in categories such as points, assists, three-pointers, steals, and free-throw percentage. Players with limited rebounding production become more attractive when their contributions elsewhere align with the roster's targeted categories.
 
 **Typical direction:** Points, assists, threes, steals, and free throws; still draft some rebounders when they help other categories.
 
@@ -32,7 +32,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Assists (AST)
 
-**Why:** High-assist guards can also bring turnovers and inefficient shooting; removing assists raises the value of frontcourt players who contribute elsewhere.
+**Why:** In a punt-assists build, assists are deliberately deprioritized when evaluating players, although they still count in actual league matchups. High-assist guards may also accumulate turnovers due to their ball-handling responsibilities. Deprioritizing assists increases the relative value of players who contribute strongly in other categories, particularly productive frontcourt players.
 
 **Typical direction:** Efficient bigs, rebounds, blocks, FG%, and complementary three-point shooting.
 
@@ -40,7 +40,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Steals (STL)
 
-**Why:** Centers and scorers with limited steals receive a valuation boost.
+**Why:** In a punt-steals build, steals are deliberately deprioritized when evaluating players, although steals still count in actual league matchups. This increases the relative value of players who contribute strongly in other categories but generate relatively few steals. Productive centers, forwards, and scoring specialists may become more valuable when their rebounds, blocks, scoring, and shooting efficiency are prioritized over their defensive takeaway production.
 
 **Typical direction:** Rebounds, blocks, scoring, and shooting efficiency; don't assume steals are unnecessary outside the punt.
 
@@ -48,7 +48,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Blocks (BLK)
 
-**Why:** Blocks are concentrated among relatively few players; ignoring them boosts guards and scoring wings.
+**Why:** In a punt-blocks build, blocks are deliberately deprioritized when evaluating players, although blocks still count in actual league matchups. This increases the relative value of players who contribute strongly in categories such as points, assists, three-pointers, steals, and free-throw percentage but provide limited shot-blocking production. Guards and perimeter-oriented players may become more attractive because their lack of blocks no longer significantly reduces their build-specific value.
 
 **Typical direction:** Points, assists, threes, steals, and guard-friendly builds.
 
@@ -56,7 +56,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Three-Pointers (3PM)
 
-**Why:** Interior finishers and non-shooting wings become more valuable without requiring threes.
+**Why:** In a punt-three-pointers build, three-pointers made are deliberately deprioritized when evaluating players, although they still count in actual league matchups. This increases the relative value of players who contribute strongly through interior scoring, rebounds, blocks, field-goal percentage, and other categories without relying on outside shooting. Productive interior players and non-shooting wings may become more valuable because their limited three-point production is no longer a major factor in their build-specific valuation.
 
 **Typical direction:** FG%, rebounds, blocks, steals, and sometimes assists; watch for an accidental points punt.
 
@@ -64,7 +64,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Field Goal Percentage (FG%)
 
-**Why:** High-volume guards with below-average FG% no longer damage the chosen build's valuation.
+**Why:** In a punt-FG% build, field-goal percentage is deliberately deprioritized when evaluating players, although FG% still counts in actual league matchups. This increases the relative value of players who contribute strongly in categories such as points, assists, three-pointers, steals, and free-throw percentage despite shooting below-average percentages from the field. High-volume scorers with inefficient field-goal shooting may become more attractive because their negative FG% impact is no longer penalized in the build-specific valuation. Field-goal attempts remain important when assessing their actual influence on team FG%.
 
 **Typical direction:** Points, assists, threes, steals, and FT%; secure rebounds and blocks elsewhere.
 
@@ -72,7 +72,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Free Throw Percentage (FT%)
 
-**Why:** High-volume, inefficient free-throw shooters—often bigs—receive substantial value boosts. FT% impact depends on attempts, not just percentage.
+**Why:** In a punt-FT% build, free-throw percentage is deliberately deprioritized when evaluating players, although FT% still counts in actual league matchups. This increases the relative value of players who contribute strongly in categories such as rebounds, blocks, field-goal percentage, and interior scoring despite inefficient free-throw shooting. High-volume, low-percentage free-throw shooters may receive substantial valuation boosts because their negative FT% impact is no longer penalized in the build-specific valuation. Free-throw attempts remain important when assessing their actual influence on team FT%.
 
 **Typical direction:** Rebounds, FG%, blocks, interior scoring; retain enough guards for assists and threes.
 
@@ -80,7 +80,7 @@ Punting means deliberately deprioritizing a category when valuing players so tha
 
 ## Punt Turnovers (TO)
 
-**Why:** High-usage players can gain value when turnovers are ignored, especially high-scoring playmakers.
+**Why:** In a punt-turnovers build, turnovers are deliberately deprioritized when evaluating players, although turnovers still count as a negative category in actual league matchups, where fewer turnovers are better. This increases the relative value of high-usage players who contribute strongly in categories such as points, assists, and three-pointers but also accumulate substantial turnovers. Ball-dominant scorers and playmakers may become more valuable because their turnover production is no longer penalized in the build-specific valuation.
 
 **Typical direction:** Points, assists, threes, and other production from ball-dominant players. TO is a negative category when not punted.
 

@@ -1,4 +1,3 @@
-
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -8,28 +7,25 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.services import rag_service
 
-
 client = TestClient(app)
 
 
 MOCK_DOCUMENTS = [
     {
-        "text": (
-            "Punting assists means deliberately deprioritizing "
-            "assists to strengthen other categories."
-        ),
-        "source": "punting.md",
-        "section": "Punt Assists",
-        "chunk_id": "punting-assists-001",
+        {
+            "content": "Punting assists means deliberately deprioritizing assists...",
+            "source": "punting.md",
+            "title": "Punt Assists",
+            "chunk_id": "punting-assists-001",
+        }
     },
     {
-        "text": (
-            "A balanced roster should compete in several categories "
-            "without an unavoidable weakness."
-        ),
-        "source": "category_balance.md",
-        "section": "Balanced Builds Versus Punting",
-        "chunk_id": "category-balance-004",
+        {
+            "content": "Punting assists means you should focus on bigs...",
+            "source": "punting.md",
+            "title": "Punt Assists",
+            "chunk_id": "punting-assists-002",
+        }
     },
 ]
 
@@ -51,13 +47,11 @@ class TestRAGAPI(unittest.TestCase):
             )
         )
 
-        # Mock Ollama while keeping the real RAG generation service.
         with patch(
             "backend.services.rag_service.chat",
             return_value=mock_ollama_response,
         ):
 
-            # Inject mocked retrieval into the real generation service.
             with patch(
                 "backend.main.answer_strategy_question",
                 side_effect=lambda question: (
@@ -70,9 +64,7 @@ class TestRAGAPI(unittest.TestCase):
 
                 response = client.post(
                     "/strategy/ask",
-                    json={
-                        "question": "When should I punt assists?"
-                    },
+                    json={"question": "When should I punt assists?"},
                 )
 
         self.assertEqual(response.status_code, 200)
