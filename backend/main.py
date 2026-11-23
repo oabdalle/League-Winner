@@ -54,8 +54,18 @@ def ai_chat(load: ChatRequest):
 def ask_strategy(request: StrategyQuestion):
     try:
         return answer_strategy_question(request.question)
+
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An unexpected error occurred while processing your strategy question.",
+        )
 
 
 @app.get("/player/{player_id}/analysis", response_model=dict)
