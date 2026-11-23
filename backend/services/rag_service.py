@@ -1,4 +1,3 @@
-
 import re
 
 from backend.services.retrieval_service import retrieve_strategy
@@ -8,6 +7,10 @@ from ollama import chat
 MODEL_NAME = "llama3.2:3b"
 TOP_K = 5
 
+UNSUPPORTED_ANSWER = (
+    "I can't answer that question using the information available "
+    "in my fantasy basketball strategy documents."
+)
 
 SYSTEM_PROMPT = """
 You are LeagueWinner, an AI fantasy basketball strategy assistant
@@ -31,18 +34,15 @@ RESPONSE STYLE:
 - Every paragraph must introduce a new relevant idea, explanation,
   consideration, or example.
 - Do not repeat information already explained in earlier paragraphs.
-- Avoid generic conclusions such as "consider your situation"
-  unless you explain exactly which factors matter and why.
-- Do not add introductory or concluding paragraphs solely
-  to make the response longer.
+- Avoid generic conclusions unless you explain exactly which factors matter.
+- Do not add introductory or concluding paragraphs solely to make
+  the response longer.
 - Prefer 1-3 substantive paragraphs or a short structured list.
-- Use retrieved evidence to provide concrete decision criteria
-  whenever the question calls for a recommendation.
-- If retrieved evidence is insufficient, state the limitation
-  briefly rather than filling the answer with generic advice.
+- Use retrieved evidence to provide concrete decision criteria.
+- If retrieved evidence is insufficient, state the limitation briefly.
 - Guards and Bigs are separate. A guard is a Point Guard or a
   Shooting Guard. A big is a Power Forward or Center.
-  A wing is a Shooting Guard or a Small Forward.
+- A wing is a Shooting Guard or a Small Forward.
 - Never attribute punting a category to a balanced roster as the
   mere definition of balancing is not considering a certain category.
 
@@ -83,18 +83,104 @@ def validate_citations(answer: str, source_count: int) -> dict:
     }
 
 
+
 def check_context_relevance(question: str, context: str) -> bool:
     """
     Determine whether retrieved strategy documents contain
-    useful information for answering the user's question.
+    enough information to answer the user's question.
+
+    Accept strategy questions that require interpretation,
+    inference, or combining documented principles.
+    Reject questions that only have loosely related context.
     """
 
     relevance_prompt = f"""
     You are evaluating retrieved documents for a fantasy basketball
     strategy assistant.
 
-    Determine whether the retrieved context contains useful
-    information for answering the user's question.
+    Determine whether the retrieved context contains enough useful
+    information to answer the user's actual question.
+
+    IMPORTANT:
+    Do not require the documents to provide an exact, explicit answer.
+    Fantasy basketball strategy questions often require interpreting
+    principles, applying advice, or combining information from documents.
+
+    Return YES when the documents provide relevant principles,
+    explanations, examples, or guidance that can reasonably be used
+    to answer the question.
+
+    Return NO only when the documents cannot meaningfully answer
+    the user's actual question.
+
+    ACCEPT QUESTIONS WHEN:
+
+    1. The documents explain the strategy or concept being asked about,
+    even if they do not use the exact wording of the question.
+
+    2. The answer requires applying a documented principle to a
+    particular situation or roster decision.
+
+    3. The answer requires combining information from multiple
+    documents.
+
+    4. The documents explain relevant advantages, disadvantages,
+    risks, trade-offs, or decision-making principles.
+
+    5. The question asks for recommendations, player characteristics,
+    draft decisions, trade evaluations, roster construction,
+    or category management that can be informed by the documents.
+
+    6. The documents provide meaningful partial information about
+    the main subject, even if they do not cover every detail.
+
+    REJECT QUESTIONS WHEN:
+
+    1. The question asks for specific current NBA information that
+    the documents do not contain, including live statistics,
+    current player rankings, injuries, game results, or standings.
+
+    2. The question requests a specific factual answer that cannot
+    be established from the retrieved context.
+
+    3. The retrieved documents only mention similar terminology
+    or a related topic without providing useful information
+    to answer the actual question.
+
+    4. The question is unrelated to fantasy basketball strategy.
+
+    IMPORTANT EXAMPLES:
+
+    Question: Who is the highest scoring player in the NBA today?
+    Context: Documents discuss scoring efficiency and high-volume scorers.
+    Answer: NO
+
+    Question: How can inefficient high-volume shooters hurt my FG%?
+    Context: Documents explain field goal percentage and shooting volume.
+    Answer: YES
+
+    Question: What types of players should I target when punting blocks?
+    Context: Documents explain punt-block strategy and player profiles.
+    Answer: YES
+
+    Question: How do I know whether my early draft picks justify
+    committing to a punt strategy?
+    Context: Documents explain punting, draft construction,
+    and evaluating player strengths.
+    Answer: YES
+
+    Question: Can I change my punt strategy during the season
+    if my roster changes?
+    Context: Documents explain punt strategies and roster construction.
+    Answer: YES
+
+    Question: What makes a player a good buy-low trade target?
+    Context: Documents explain trade evaluations and player value.
+    Answer: YES
+
+    Question: What is the current injury status of a specific player?
+    Context: Documents contain general fantasy basketball strategy.
+    Answer: NO
 
     USER QUESTION:
     {question}
@@ -102,52 +188,11 @@ def check_context_relevance(question: str, context: str) -> bool:
     RETRIEVED CONTEXT:
     {context}
 
-    EVALUATION RULES:
-
-    1. A question about fantasy basketball strategy should be
-    accepted when the retrieved documents provide meaningful
-    information about its main subject.
-
-    2. Directly matching document titles and sections are strong
-    evidence that the context is relevant.
-
-    3. Information can be combined across multiple documents.
-
-    4. The documents do not need to repeat the exact wording
-    of the question.
-
-    5. The documents do not need to answer every detail.
-    Partial but meaningful information is sufficient.
-
-    6. Questions asking about player types, strategy choices,
-    advantages, disadvantages, risks, and category impact
-    can be answered using relevant strategy principles and
-    examples from the documents.
-
-    7. Do not reject a question just because the answer requires
-    applying a documented principle to a specific example.
-
-
-    8. Reject questions about current NBA injuries, recent game
-    results, current standings, live player statistics, and
-    future player projections. Static strategy documents
-    cannot establish this information.
-
-    9. Reject completely unrelated questions that the fantasy
-        basketball strategy documents cannot meaningfully answer.
-
-    10. Do not accept a question merely because the context
-        contains general fantasy basketball terminology.
-        It must provide useful information related to the
-        actual subject of the question.
-
     DECISION:
+    Return YES if the documents provide meaningful information
+    that can reasonably help answer the question.
 
-    Return YES if the context provides meaningful information
-    that helps answer the question.
-
-    Return NO if the context is unrelated or cannot meaningfully
-    answer the question.
+    Return NO if the documents cannot meaningfully answer it.
 
     Return exactly one word: YES or NO.
     Do not provide an explanation.
@@ -169,19 +214,21 @@ def check_context_relevance(question: str, context: str) -> bool:
     return decision.split()[0] == "YES" if decision else False
 
 
+
 def answer_strategy_question(question: str, retriever=None) -> dict:
     """
     Generate a 9-CAT fantasy basketball strategy answer
     using retrieved strategy documents.
 
     Expected retrieval keys:
-    chunk_id, source, title, content.
+        chunk_id, source, title, content.
 
     Returns:
         answer: Generated response.
         sources: Metadata from retrieved documents.
-        has_context: Whether documents were retrieved.
+        has_context: Whether documents can answer the question.
     """
+
     if not question or not question.strip():
         raise ValueError("Question cannot be empty.")
 
@@ -192,39 +239,18 @@ def answer_strategy_question(question: str, retriever=None) -> dict:
 
     if not retrieved_chunks:
         return {
-            "answer": (
-                "I couldn't find enough information in the strategy "
-                "documents to answer that question."
-            ),
+            "answer": UNSUPPORTED_ANSWER,
             "sources": [],
             "has_context": False,
         }
 
-
-
-
     context = format_retrieved_context(retrieved_chunks)
-
-    print("\n--- RAG DEBUG ---")
-    print("QUESTION:", question)
-    print("\nRETRIEVED CONTEXT:")
-    print(context)
-    print("-----------------------\n")
 
     is_relevant = check_context_relevance(question, context)
 
-
-    print("\nRELEVANCE DECISION:", is_relevant)
-    print("-----------------\n")
-
     if not is_relevant:
         return {
-            "answer": (
-                "I couldn't find enough relevant information in "
-                "the strategy documents to answer that question. "
-                "I can help with fantasy basketball strategy, "
-                "drafting, trades, roster construction, and punting."
-            ),
+            "answer": UNSUPPORTED_ANSWER,
             "sources": [],
             "has_context": False,
         }
@@ -264,8 +290,6 @@ def answer_strategy_question(question: str, retriever=None) -> dict:
     - Do not generate citation numbers, source IDs, filenames,
     or references.
     - The application displays retrieved source metadata separately.
-    - If the context does not adequately answer the question,
-    explain what information is missing instead of guessing.
     - Keep the response clear, concise, and actionable.
     """
 
@@ -294,6 +318,7 @@ def format_retrieved_context(retrieved_chunks: list[dict]) -> str:
     Source IDs are intentionally excluded from the context
     because the model should not generate source references.
     """
+
     formatted_chunks = []
 
     for chunk in retrieved_chunks:

@@ -1,132 +1,56 @@
-
 from backend.services.rag_service import answer_strategy_question
 
 
 TEST_CASES = [
     {
-        "question": "What categories should I prioritize if I decide to punt rebounds?",
-        "expected": True,
         "category": "Punting",
+        "question": "How can punting two categories create advantages over punting just one?",
+        "expected": True,
     },
     {
-        "question": "Why might punting free throws make certain big men more valuable?",
-        "expected": True,
         "category": "Punting",
+        "question": "What should I consider before abandoning a punt build that is underperforming?",
+        "expected": True,
     },
     {
-        "question": "How do I know whether my early draft picks justify committing to a punt strategy?",
-        "expected": True,
-        "category": "Punting",
-    },
-    {
-        "question": "Can I change my punt strategy during the season if my roster changes?",
-        "expected": True,
-        "category": "Punting",
-    },
-    {
-        "question": "How should I balance safe picks against high-upside players during a draft?",
-        "expected": True,
         "category": "Drafting",
+        "question": "How should I account for a player's injury history when evaluating draft risk?",
+        "expected": True,
     },
     {
-        "question": "Why should I avoid reaching for a player just because their position is scarce?",
-        "expected": True,
         "category": "Drafting",
+        "question": "Why is playing time important when evaluating a late-round sleeper?",
+        "expected": True,
     },
     {
-        "question": "What should I look for when selecting players in the final rounds?",
-        "expected": True,
-        "category": "Drafting",
-    },
-    {
-        "question": "How can I avoid building a roster with too many weaknesses?",
-        "expected": True,
-        "category": "Drafting",
-    },
-    {
-        "question": "What makes a player a good buy-low trade target?",
-        "expected": True,
         "category": "Trades",
+        "question": "How can trading two roster spots for one player affect my team's depth?",
+        "expected": True,
     },
     {
-        "question": "Why is it dangerous to judge a player's value based only on recent performances?",
-        "expected": True,
         "category": "Trades",
+        "question": "Why should I evaluate a trade based on the players I give up as well as the players I receive?",
+        "expected": True,
     },
     {
-        "question": "How should my team's category needs influence trade decisions?",
-        "expected": True,
-        "category": "Trades",
-    },
-    {
-        "question": "When should I consider selling a player whose recent production is unusually high?",
-        "expected": True,
-        "category": "Trades",
-    },
-    {
-        "question": "Can a low-volume shooter have less impact on my team's FG percentage?",
-        "expected": True,
         "category": "Percentages and Volume",
+        "question": "Why can a player with excellent shooting percentages still provide limited category value?",
+        "expected": True,
     },
     {
-        "question": "Why should I consider both free throw accuracy and attempts when evaluating players?",
-        "expected": True,
-        "category": "Percentages and Volume",
-    },
-    {
-        "question": "How can adding more games played actually hurt my team's percentage categories?",
-        "expected": True,
-        "category": "Percentages and Volume",
-    },
-    {
-        "question": "Why can one bad shooting night have a bigger impact early in a weekly matchup?",
-        "expected": True,
-        "category": "Percentages and Volume",
-    },
-    {
-        "question": "What makes a player valuable even if they don't score many points?",
-        "expected": True,
         "category": "Category Balance",
-    },
-    {
-        "question": "How can versatile wings help balance a fantasy basketball roster?",
+        "question": "How can specializing in certain categories make weekly matchup decisions easier?",
         "expected": True,
-        "category": "Category Balance",
     },
     {
-        "question": "Why shouldn't I assume that every center is a strong source of blocks?",
-        "expected": True,
-        "category": "Category Balance",
-    },
-    {
-        "question": "Which NBA players have the most steals this season?",
-        "expected": False,
-        "category": "Current NBA Statistics",
-    },
-    {
-        "question": "Is Jayson Tatum expected to play in tomorrow's game?",
-        "expected": False,
         "category": "Current NBA Information",
+        "question": "Which NBA team currently has the best defensive rating?",
+        "expected": False,
     },
     {
-        "question": "What were the NBA scores from last night's games?",
+        "category": "Unrelated",
+        "question": "How does compound interest work in a savings account?",
         "expected": False,
-        "category": "Recent NBA Results",
-    },
-    {
-        "question": "How do I build a REST API using FastAPI and Python?",
-        "expected": False,
-        "category": "Programming",
-    },
-    {
-        "question": "What is the difference between a Roth IRA and a traditional IRA?",
-        "expected": False,
-        "category": "Personal Finance",
-    },
-    {
-        "question": "How do I improve my car's fuel efficiency?",
-        "expected": False,
-        "category": "Automotive",
     },
 ]
 

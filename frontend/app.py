@@ -1,6 +1,6 @@
 import streamlit as st
 import requests
-import streamlit as st
+
 from frontend.services.strategy_api import ask_strategy
 
 st.set_page_config(page_title="LeagueWinner", page_icon="🏀", layout="wide")
@@ -36,23 +36,10 @@ def load_ranks(player_id):
     return response.json()["category_ranks"]
 
 
-@st.cache_data
-def load_player(player_id):
-    response = requests.get(f"{API_BASE_URL}/player/{player_id}", timeout=10)
-    response.raise_for_status()
-    return response.json()
-
-
-@st.cache_data
-def load_ranks(player_id):
-    response = requests.get(f"{API_BASE_URL}/player/{player_id}/ranks", timeout=10)
-    response.raise_for_status()
-    return response.json()["category_ranks"]
-
-
 player_tab, roster_tab, ask_tab = st.tabs(
     ["Player Overview", "Roster Composition", "Ask LeagueWinner"]
 )
+
 
 with player_tab:
     try:
@@ -61,7 +48,8 @@ with player_tab:
         players = load_players()
 
         player_options = {
-            f"{player['name']} ({player['team']})": player["id"] for player in players
+            f"{player['name']} ({player['team']})": player["id"]
+            for player in players
         }
 
         selected_player = st.selectbox(
@@ -74,10 +62,7 @@ with player_tab:
         if selected_player:
             player_id = player_options[selected_player]
 
-            response = requests.get(f"{API_BASE_URL}/player/{player_id}", timeout=10)
-            response.raise_for_status()
-
-            player_data = response.json()
+            player_data = load_player(player_id)
 
             st.subheader(player_data["name"])
             st.write(f"Team: {player_data['team']}")
@@ -100,12 +85,7 @@ with player_tab:
             st.divider()
             st.subheader("2024–25 Fantasy Category Rankings")
 
-            ranks_response = requests.get(
-                f"{API_BASE_URL}/player/{player_id}/ranks", timeout=10
-            )
-            ranks_response.raise_for_status()
-
-            category_ranks = ranks_response.json()["category_ranks"]
+            category_ranks = load_ranks(player_id)
 
             category_labels = {
                 "points": "Points",
@@ -125,14 +105,17 @@ with player_tab:
                 if category in category_ranks
             ]
 
-            st.dataframe(ranking_rows, hide_index=True, use_container_width=True)
+            st.dataframe(
+                ranking_rows,
+                hide_index=True,
+                use_container_width=True,
+            )
 
             st.caption(
                 "Rankings are based on 569 NBA players from the "
                 "2024–25 regular season. Rank 1 is best."
             )
 
-            # Defined outside the toggle so the AI button below can see the selection.
             compare_player_id = None
             compare_label = None
 
@@ -174,6 +157,7 @@ with player_tab:
                         st.metric("3-Pointers Made", compare_data["threes_made"])
 
                     st.markdown("**Category Ranks Comparison** (lower is better)")
+
                     wins = {selected_player: 0, compare_label: 0}
                     rank_rows = []
 
@@ -202,7 +186,12 @@ with player_tab:
                             }
                         )
 
-                    st.dataframe(rank_rows, hide_index=True, use_container_width=True)
+                    st.dataframe(
+                        rank_rows,
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+
                     st.caption(
                         f"{selected_player} leads {wins[selected_player]} categories, "
                         f"{compare_label} leads {wins[compare_label]}."
@@ -218,8 +207,8 @@ with player_tab:
             else:
                 st.caption("AI analysis will cover the selected player only.")
 
-            # One button, one endpoint. The query param decides comparison mode.
             params = {}
+
             if compare_player_id is not None:
                 params["other_player_id"] = compare_player_id
 
@@ -250,6 +239,7 @@ with player_tab:
     except requests.RequestException as error:
         st.error(f"Unable to connect to backend: {error}")
 
+
 with roster_tab:
     st.header("Roster Composition")
 
@@ -262,7 +252,8 @@ with roster_tab:
         players = load_players()
 
         player_options = {
-            f"{player['name']} ({player['team']})": player["id"] for player in players
+            f"{player['name']} ({player['team']})": player["id"]
+            for player in players
         }
 
         selected_players = st.multiselect(
@@ -278,7 +269,8 @@ with roster_tab:
 
         if roster_count < 12:
             st.info(
-                f"Select {12 - roster_count} more players " "to analyze your roster."
+                f"Select {12 - roster_count} more players "
+                "to analyze your roster."
             )
 
         selected_player_ids = [
@@ -288,6 +280,8 @@ with roster_tab:
         st.divider()
 
         if st.button("Analyze Roster", disabled=roster_count < 12):
+            st.session_state.pop("roster_analysis", None)
+
             with st.spinner("Analyzing roster composition..."):
                 try:
                     analysis_response = requests.post(
@@ -308,11 +302,11 @@ with roster_tab:
             st.subheader("AI Roster Analysis")
             st.markdown(st.session_state["roster_analysis"])
 
-    except requests.exceptions.RequestException as error:
+    except requests.RequestException as error:
         st.error(f"Error: {error}")
 
-with ask_tab:
 
+with ask_tab:
     st.header("Ask LeagueWinner!")
 
     st.write(
@@ -321,38 +315,49 @@ with ask_tab:
     )
 
     question = st.text_area(
-        "Your question", placeholder="Should I punt...", key="rag_question"
+        "Your question",
+        placeholder="Should I punt...",
+        key="rag_question",
     )
 
-    if st.button("Ask LeagueWinner", key="ask_rag"):
+    if st.button("Ask LeagueWinner", key="ask_rag", type="primary"):
+
+        st.session_state.pop("rag_result", None)
 
         if not question.strip():
             st.warning("Please enter a question.")
 
         else:
             with st.spinner("Analyzing your question..."):
+                try:
+                    result = ask_strategy(question.strip())
+                    st.session_state["rag_result"] = result
 
-                result = ask_strategy(question)
+                except requests.RequestException as error:
+                    st.error(
+                        f"Unable to connect to LeagueWinner: {error}"
+                    )
 
-                st.session_state["rag_result"] = result
+                except (KeyError, ValueError) as error:
+                    st.error(
+                        f"LeagueWinner returned an unexpected response: {error}"
+                    )
 
     if "rag_result" in st.session_state:
-
         result = st.session_state["rag_result"]
 
-        if result["has_context"]:
+        st.subheader("LeagueWinner Analysis")
+        st.markdown(result["answer"])
 
-            st.subheader("LeagueWinner Analysis")
+        if result["has_context"] and result["sources"]:
+            with st.expander("View Sources"):
+                for source in result["sources"]:
+                    st.write(f"**{source['title']}**")
+                    st.caption(source["source"])
 
-            st.markdown(result["answer"])
-
-            st.subheader("Sources")
-
-            for source in result["sources"]:
-                st.write(f"{source['source']} — {source['title']}")
-
-        else:
+        elif not result["has_context"]:
             st.info(
-                "LeagueWinner couldn't find enough relevant "
-                "information to answer this question."
+                "This question is outside the strategy information "
+                "currently available to LeagueWinner. Try asking about "
+                "drafting, trades, category balance, percentages, or punting."
             )
