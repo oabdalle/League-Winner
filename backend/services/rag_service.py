@@ -83,11 +83,6 @@ def validate_citations(answer: str, source_count: int) -> dict:
     }
 
 
-
-
-
-
-
 def check_context_relevance(question: str, context: str) -> bool:
     """
     Determine whether retrieved strategy documents contain
@@ -95,68 +90,68 @@ def check_context_relevance(question: str, context: str) -> bool:
     """
 
     relevance_prompt = f"""
-You are evaluating retrieved documents for a fantasy basketball
-strategy assistant.
+    You are evaluating retrieved documents for a fantasy basketball
+    strategy assistant.
 
-Determine whether the retrieved context contains useful
-information for answering the user's question.
+    Determine whether the retrieved context contains useful
+    information for answering the user's question.
 
-USER QUESTION:
-{question}
+    USER QUESTION:
+    {question}
 
-RETRIEVED CONTEXT:
-{context}
+    RETRIEVED CONTEXT:
+    {context}
 
-EVALUATION RULES:
+    EVALUATION RULES:
 
-1. A question about fantasy basketball strategy should be
-   accepted when the retrieved documents provide meaningful
-   information about its main subject.
+    1. A question about fantasy basketball strategy should be
+    accepted when the retrieved documents provide meaningful
+    information about its main subject.
 
-2. Directly matching document titles and sections are strong
-   evidence that the context is relevant.
+    2. Directly matching document titles and sections are strong
+    evidence that the context is relevant.
 
-3. Information can be combined across multiple documents.
+    3. Information can be combined across multiple documents.
 
-4. The documents do not need to repeat the exact wording
-   of the question.
+    4. The documents do not need to repeat the exact wording
+    of the question.
 
-5. The documents do not need to answer every detail.
-   Partial but meaningful information is sufficient.
+    5. The documents do not need to answer every detail.
+    Partial but meaningful information is sufficient.
 
-6. Questions asking about player types, strategy choices,
-   advantages, disadvantages, risks, and category impact
-   can be answered using relevant strategy principles and
-   examples from the documents.
+    6. Questions asking about player types, strategy choices,
+    advantages, disadvantages, risks, and category impact
+    can be answered using relevant strategy principles and
+    examples from the documents.
 
-7. Do not reject a question just because the answer requires
-   applying a documented principle to a specific example.
+    7. Do not reject a question just because the answer requires
+    applying a documented principle to a specific example.
 
 
-8. Reject questions about current NBA injuries, recent game
-   results, current standings, live player statistics, and
-   future player projections. Static strategy documents
-   cannot establish this information.
+    8. Reject questions about current NBA injuries, recent game
+    results, current standings, live player statistics, and
+    future player projections. Static strategy documents
+    cannot establish this information.
 
-9. Reject completely unrelated questions that the fantasy
-    basketball strategy documents cannot meaningfully answer.
+    9. Reject completely unrelated questions that the fantasy
+        basketball strategy documents cannot meaningfully answer.
 
-10. Do not accept a question merely because the context
-    contains general fantasy basketball terminology.
-    It must provide useful information related to the
-    actual subject of the question.
+    10. Do not accept a question merely because the context
+        contains general fantasy basketball terminology.
+        It must provide useful information related to the
+        actual subject of the question.
 
-DECISION:
+    DECISION:
 
-Return YES if the context provides meaningful information
-that helps answer the question.
+    Return YES if the context provides meaningful information
+    that helps answer the question.
 
-Return NO if the context is unrelated or cannot meaningfully
-answer the question.
+    Return NO if the context is unrelated or cannot meaningfully
+    answer the question.
 
-Return exactly one word: YES or NO.
-Do not provide an explanation.
-"""
+    Return exactly one word: YES or NO.
+    Do not provide an explanation.
+    """
 
     response = chat(
         model=MODEL_NAME,
@@ -210,7 +205,6 @@ def answer_strategy_question(question: str, retriever=None) -> dict:
 
     context = format_retrieved_context(retrieved_chunks)
 
-    # Temporary debugging
     print("\n--- RAG DEBUG ---")
     print("QUESTION:", question)
     print("\nRETRIEVED CONTEXT:")
@@ -223,7 +217,6 @@ def answer_strategy_question(question: str, retriever=None) -> dict:
     print("\nRELEVANCE DECISION:", is_relevant)
     print("-----------------\n")
 
-    # Check whether retrieved documents can answer the question.
     if not is_relevant:
         return {
             "answer": (
