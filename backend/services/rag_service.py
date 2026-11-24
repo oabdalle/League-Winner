@@ -329,3 +329,186 @@ def format_retrieved_context(retrieved_chunks: list[dict]) -> str:
         )
 
     return "\n\n".join(formatted_chunks)
+
+
+def analyze_trade_strategy(trade_result: dict) -> dict:
+    if not trade_result:
+        raise ValueError("Trade results cannot be empty.")
+
+    category_labels = {
+        "points": "points",
+        "rebounds": "rebounds",
+        "assists": "assists",
+        "steals": "steals",
+        "blocks": "blocks",
+        "threes_made": "three-pointers",
+        "fg_percentage": "field goal percentage",
+        "ft_percentage": "free throw percentage",
+        "turnovers": "turnovers",
+    }
+
+    significant_changes = []
+
+    for category, change in trade_result["changes"].items():
+        if abs(change) <= 0.01:
+            continue
+
+        direction = "improves" if change > 0 else "declines"
+
+        label = category_labels.get(category, category)
+
+        significant_changes.append(
+            f"{label}: {direction}"
+        )
+
+    if not significant_changes:
+        category_summary = (
+            "The trade produces no meaningful category changes."
+        )
+    else:
+        category_summary = "\n".join(significant_changes)
+
+    retrieval_query = f"""
+    Fantasy basketball nine-category head-to-head strategy.
+
+    Evaluate the strategic implications of a roster trade involving
+    the following category changes:
+
+    {category_summary}
+
+    Explain how these category strengths and weaknesses affect
+    roster construction, category balance, and potential punt strategies.
+    """
+
+    retrieved_chunks = retrieve_strategy(
+        retrieval_query,
+        top_k=TOP_K,
+    )
+
+    if not retrieved_chunks:
+        return {
+            "answer": (
+                "I couldn't find enough relevant strategy information "
+                "to provide additional strategic context for this trade."
+            ),
+            "sources": [],
+            "has_context": False,
+        }
+
+    context = format_retrieved_context(retrieved_chunks)
+
+    relevance_prompt = f"""
+    You are evaluating fantasy basketball strategy documents
+    for a trade analysis.
+
+    Determine whether the retrieved context provides meaningful
+    strategic information about the category changes below.
+
+    CATEGORY CHANGES:
+    {category_summary}
+
+    RETRIEVED CONTEXT:
+    {context}
+
+    Return YES if the documents provide useful information about
+    the affected categories, roster construction, category balance,
+    or punt strategies.
+
+    Return NO if the documents are only loosely related.
+
+    Return exactly one word: YES or NO.
+    """
+
+    relevance_response = chat(
+        model=MODEL_NAME,
+        messages=[
+            {"role": "user", "content": relevance_prompt}
+        ],
+        options={"temperature": 0},
+    )
+
+    decision = relevance_response.message.content.strip().upper()
+
+    is_relevant = decision.split()[0] == "YES" if decision else False
+
+    if not is_relevant:
+        return {
+            "answer": (
+                "I couldn't find enough relevant strategy information "
+                "to provide additional strategic context for this trade."
+            ),
+            "sources": [],
+            "has_context": False,
+        }
+
+    sources = [
+        {
+            "chunk_id": chunk["chunk_id"],
+            "source": chunk["source"],
+            "title": chunk["title"],
+            "content": chunk["content"],
+        }
+        for chunk in retrieved_chunks
+    ]
+
+    trade_prompt = f"""
+    Evaluate the strategic implications of this fantasy basketball trade.
+
+    PRECALCULATED TRADE RESULTS:
+
+    {category_summary}
+
+    ROSTER SIZE BEFORE TRADE:
+    {len(trade_result["roster_player_ids"])}
+
+    ROSTER SIZE AFTER TRADE:
+    {len(trade_result["updated_roster_player_ids"])}
+
+    RETRIEVED FANTASY BASKETBALL STRATEGY:
+
+    {context}
+
+    INSTRUCTIONS:
+
+    - Use the calculated trade results as the only source of statistical evidence.
+    - Use retrieved documents to explain relevant fantasy basketball strategy.
+    - Do not invent player statistics, rankings, injuries, or projections.
+    - Do not recalculate or contradict the supplied category changes.
+    - A positive change indicates improvement, including turnovers.
+    - A negative change indicates decline, including turnovers.
+    - Explain relevant category trade-offs and roster construction implications.
+    - Discuss punt strategies only when supported by the retrieved context.
+    - Do not assume the roster is pursuing a particular punt strategy.
+    - Do not automatically declare the trade good or bad.
+    - Do not make unsupported recommendations.
+    - Do not display raw category scores or Z-scores.
+    - Do not generate citations or source references.
+
+    RESPONSE FORMAT:
+
+    ### Strategic Impact
+    Explain the most important strategic implications of the trade.
+
+    ### Category Trade-offs
+    Explain how the improvements and declines interact strategically.
+
+    ### Final Assessment
+    Provide a concise, balanced assessment.
+
+    Keep the response concise and evidence-based.
+    """
+
+    response = chat(
+        model=MODEL_NAME,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": trade_prompt},
+        ],
+        options={"temperature": 0},
+    )
+
+    return {
+        "answer": response.message.content.strip(),
+        "sources": sources,
+        "has_context": True,
+    }

@@ -47,3 +47,26 @@ class RosterRequest(BaseModel):
             raise ValueError("Duplicate players can not be drafted")
 
         return player_ids
+
+
+class TradeRequest(BaseModel):
+    roster_player_ids: list[int] = Field(min_length=12, max_length=15)
+    outgoing_player_ids: list[int] = Field(min_length=1)
+    incoming_player_ids: list[int] = Field(min_length=1)
+
+    @field_validator("roster_player_ids")
+    @classmethod
+    def validate_unique_roster_players(cls, player_ids: list[int]):
+        if len(player_ids) != len(set(player_ids)):
+            raise ValueError("Duplicate players cannot be drafted")
+
+        return player_ids
+
+    @field_validator("outgoing_player_ids", "incoming_player_ids")
+    @classmethod
+    def validate_unique_trade_players(cls, player_ids: list[int]):
+        if len(player_ids) != len(set(player_ids)):
+            raise ValueError("Duplicate players cannot be included in a trade")
+
+        return player_ids
+

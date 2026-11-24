@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 
-from backend.models import Player, ChatRequest, RosterRequest, StrategyQuestion
+from backend.models import Player, ChatRequest, RosterRequest, StrategyQuestion, TradeRequest
 from backend.services.rag_service import answer_strategy_question
 from backend.services.player_service import (
     get_all_players,
@@ -10,8 +10,11 @@ from backend.services.ai_service import (
     generate_response,
     analyze_player,
     analyze_roster,
+    generate_trade_analysis,
 )
 from backend.services.analytics_service import get_player_category_ranks
+from backend.services.trade_service import analyze_trade as calculate_trade
+
 import json
 
 app = FastAPI(
@@ -114,3 +117,33 @@ def analyze_roster_endpoint(request: RosterRequest):
     overview = analyze_roster(request.player_ids)
 
     return {"analysis": overview}
+
+
+
+@app.post("/trade/analyze")
+def analyze_trade_endpoint(request: TradeRequest):
+    try:
+        result = calculate_trade(
+            roster_player_ids=request.roster_player_ids,
+            outgoing_player_ids=request.outgoing_player_ids,
+            incoming_player_ids=request.incoming_player_ids,
+        )
+
+        ai_analysis = generate_trade_analysis(result)
+
+        return {
+            "analysis": result,
+            "ai_analysis": ai_analysis,
+        }
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="An unexpected error occurred while analyzing the trade.",
+        )
