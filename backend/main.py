@@ -1,6 +1,12 @@
 from fastapi import FastAPI, HTTPException
 
-from backend.models import Player, ChatRequest, RosterRequest, StrategyQuestion, TradeRequest
+from backend.models import (
+    Player,
+    ChatRequest,
+    RosterRequest,
+    StrategyQuestion,
+    TradeRequest,
+)
 from backend.services.rag_service import answer_strategy_question
 from backend.services.player_service import (
     get_all_players,
@@ -53,6 +59,7 @@ def ai_chat(load: ChatRequest):
     response = generate_response(prompt)
     return {"response": response}
 
+
 @app.post("/strategy/ask", response_model=dict)
 def ask_strategy(request: StrategyQuestion):
     try:
@@ -102,6 +109,7 @@ def get_player_analysis(player_id: int, other_player_id: int | None = None):
 
     return result
 
+
 @app.get("/player/{player_id}/ranks")
 def get_player_ranks(player_id: int):
     ranks = get_player_category_ranks(player_id)
@@ -114,10 +122,7 @@ def get_player_ranks(player_id: int):
 
 @app.post("/roster/analyze")
 def analyze_roster_endpoint(request: RosterRequest):
-    overview = analyze_roster(request.player_ids)
-
-    return {"analysis": overview}
-
+    return analyze_roster(request.player_ids)
 
 
 @app.post("/trade/analyze")

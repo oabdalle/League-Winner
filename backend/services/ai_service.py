@@ -423,7 +423,7 @@ Net rank-gap lean: {net_lean}"""
     return response
 
 
-def analyze_roster(player_ids: list[int]) -> str:
+def analyze_roster(player_ids: list[int]) -> dict:
     roster_context = roster_service.get_roster_analysis(player_ids)
 
     roster_stats = roster_context["roster_stats"]
@@ -661,7 +661,10 @@ def analyze_roster(player_ids: list[int]) -> str:
     """
 
     response = generate_response(prompt)
-    return response
+    return {
+        "analysis": response,
+        **roster_context,
+    }
 
 
 def generate_trade_analysis(trade_result: dict) -> str:
