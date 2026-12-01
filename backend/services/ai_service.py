@@ -436,7 +436,121 @@ def analyze_roster(player_ids: list[int]) -> dict:
     }
 
 
+def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
+
+    diagnostics = roster_context["roster_diagnostics"]
+    classifications = roster_context["category_classifications"]
+
+    ranked = sorted(diagnostics, key=lambda category: diagnostics[category]["rank"])
+
+    severity = {
+        "very weak": 2,
+        "weak": 1,
+    }
+
+    weak_categories = [
+        category for category in ranked if classifications[category] in severity
+    ]
+
+    weak_categories.sort(
+        key=lambda category: (
+            -severity[classifications[category]],
+            diagnostics[category]["score"],
+        )
+    )
+
+    primary = weak_categories[0] if weak_categories else ranked[-1]
+
+    protect = [
+        category
+        for category in ranked
+        if classifications[category] in {"strong", "elite"}
+    ]
+
+    primary_label = labels[primary]
+    primary_classification = classifications[primary]
+
+    improvement_methods = {
+        "ft_percentage": (
+            "Replace negative FT-impact players with "
+            "efficient, high-volume free-throw shooters, "
+            "accounting for shooting attempts."
+        ),
+        "fg_percentage": (
+            "Replace negative FG-impact players with "
+            "efficient, high-volume field-goal shooters, "
+            "accounting for shooting attempts."
+        ),
+        "turnovers": (
+            "Replace high-turnover players with lower-turnover "
+            "alternatives while considering lost production "
+            "in other categories."
+        ),
+        "threes_made": (
+            "Target high-volume three-point shooters "
+            "without unnecessarily sacrificing existing strengths."
+        ),
+        "points": (
+            "Target higher-scoring players while considering "
+            "their impact on percentages and turnovers."
+        ),
+        "rebounds": (
+            "Target stronger rebounders without unnecessarily "
+            "sacrificing other category production."
+        ),
+        "assists": (
+            "Target playmakers who improve assists while "
+            "accounting for their turnover production."
+        ),
+        "steals": (
+            "Target players with strong steal production "
+            "without unnecessarily sacrificing offense."
+        ),
+        "blocks": (
+            "Target shot-blockers who improve defensive production "
+            "without unnecessarily sacrificing other categories."
+        ),
+    }
+
+    improvement = improvement_methods[primary]
+
+    if primary_classification == "very weak":
+
+        options = [
+            {
+                "title": f"Consider punting {primary_label}",
+                "action": (
+                    f"Accept the weakness in {primary_label} "
+                    "and focus resources on other winnable categories."
+                ),
+            },
+            {"title": f"Attempt to repair {primary_label}", "action": improvement},
+        ]
+
+    else:
+
+        options = [
+            {"title": f"Improve {primary_label}", "action": improvement},
+            {
+                "title": "Preserve the current build",
+                "action": (
+                    f"Accept the relative weakness in {primary_label} "
+                    "if improving it would significantly damage "
+                    "stronger categories."
+                ),
+            },
+        ]
+
+    return {
+        "primary_weakness": primary_label,
+        "severity": primary_classification,
+        "protect": [labels[category] for category in protect],
+        "options": options,
+    }
+
+
 def build_roster_prompt(roster_context: dict) -> str:
+
     labels = {
         "points": "Points",
         "rebounds": "Rebounds",
@@ -457,42 +571,41 @@ def build_roster_prompt(roster_context: dict) -> str:
     strongest = ranked[:3]
     weakest = ranked[-3:]
 
-    def format_categories(categories):
-        return "\n".join(
-            f"- {labels[category]}: "
-            f"{diagnostics[category]['score']:+.3f} "
-            f"({classifications[category]})"
-            for category in categories
-        )
+    category_summary = "\n".join(
+        f"{diagnostics[category]['rank']}. "
+        f"{labels[category]}: "
+        f"{diagnostics[category]['score']:+.3f} "
+        f"({classifications[category]})"
+        for category in ranked
+    )
 
-    strongest_summary = format_categories(strongest)
-    weakest_summary = format_categories(weakest)
+    strongest_summary = "\n".join(
+        f"- {labels[category]}: "
+        f"{diagnostics[category]['score']:+.3f} "
+        f"({classifications[category]})"
+        for category in strongest
+    )
 
-    priorities = get_roster_priorities(roster_context)
+    weakest_summary = "\n".join(
+        f"- {labels[category]}: "
+        f"{diagnostics[category]['score']:+.3f} "
+        f"({classifications[category]})"
+        for category in weakest
+    )
 
-    priority_labels = [labels[category] for category in priorities["prioritize"]]
+    plan = build_strategy_plan(roster_context, labels)
 
-    protect_labels = [labels[category] for category in priorities["protect"]]
+    option_1 = plan["options"][0]
+    option_2 = plan["options"][1]
 
-    category_lines = []
-
-    for category in ranked:
-        data = diagnostics[category]
-
-        category_lines.append(
-            f"{data['rank']}. {labels[category]}: "
-            f"{data['score']:+.3f} "
-            f"({classifications[category]})"
-        )
-
-    category_summary = "\n".join(category_lines)
+    protected = ", ".join(plan["protect"]) or "None classified Strong or Elite"
 
     return f"""
     You are an expert fantasy basketball analyst specializing
     in nine-category head-to-head leagues.
 
-    All statistics, rankings, and classifications below were
-    calculated by the Python backend and are authoritative.
+    All statistics, rankings, classifications, and strategic
+    options below were determined by Python and are authoritative.
 
     TOP 3 RELATIVE STRENGTHS:
     {strongest_summary}
@@ -503,65 +616,61 @@ def build_roster_prompt(roster_context: dict) -> str:
     ALL CATEGORY RANKINGS (BEST TO WORST):
     {category_summary}
 
-    STRATEGIC PRIORITIES:
-    Categories requiring attention:
-    {", ".join(priority_labels) or "None"}
+    PRIMARY STRATEGIC CONCERN:
+    {plan["primary_weakness"]}
+    Classification: {plan["severity"]}
 
-    Categories to protect:
-    {", ".join(protect_labels) or "None"}
+    CATEGORIES TO PROTECT:
+    {protected}
+
+    PREDETERMINED STRATEGIC OPTIONS:
+
+    OPTION 1: {option_1["title"]}
+    {option_1["action"]}
+
+    OPTION 2: {option_2["title"]}
+    {option_2["action"]}
 
     INTERPRETATION RULES:
     - Higher Z-scores are better in every category.
-    - Turnover scores are already inverted; positive is better.
-    - Rankings represent relative roster strengths and weaknesses.
-    - Classifications represent absolute performance.
-    - Do not confuse relative weaknesses with objectively weak categories.
+    - Turnover Z-scores are already inverted; positive is better.
+    - Relative rankings are different from absolute classifications.
+    - An Average category is not automatically objectively weak.
+    - Respect the supplied category classifications and severity.
     - Do not invent statistics, rankings, or player contributions.
     - Do not mention individual player names.
     - Do not automatically describe specialized rosters as balanced.
-    - Consider punt strategies when appropriate.
 
-    RECOMMENDATION RULES:
-    1. Prioritize categories classified as Very Weak or Weak.
-    2. Address the highest-priority weakness first.
-    3. Do not prioritize Average categories over Weak or Very Weak
-    categories without a clear strategic justification.
-    4. Every recommendation must directly address a weakness
-    or explain a meaningful strategic trade-off.
-    5. Do not recommend acquiring players primarily to improve
-    categories already classified as Strong or Elite.
-    6. Protect existing strengths whenever possible.
-    7. If a category is Very Weak, evaluate whether intentionally
-    punting it is more practical than trying to improve it.
-    8. Do not recommend punting multiple categories without
-    explaining the competitive risks.
-    9. Recommend player archetypes based on the specific
-    statistical improvements they provide.
-    10. Do not suggest that adding a player automatically lowers
-        roster turnovers; consider the impact of replacing players.
-    11. If no categories are Weak or Very Weak, focus on improving
-        relative weaknesses without overstating their severity.
-    12. Avoid generic recommendations to simply balance the roster.
+    STRATEGY RULES:
+    - The two predetermined options are authoritative.
+    - Explain both options without replacing them.
+    - Prioritize the primary strategic concern.
+    - A punt is a deliberate choice, not automatically the best choice.
+    - Explain realistic trade-offs for each option.
+    - Protect existing strengths whenever practical.
+    - Account for shooting volume when discussing FG% or FT%.
+    - Consider replacements, not simply adding players to a full roster.
+    - Do not recommend strengthening an already elite category
+    without explaining the strategic benefit.
+    - Do not invent additional strategic options.
 
     TASK:
-    Write a concise, actionable fantasy basketball analysis
-    using exactly three sections:
+    Write exactly three sections:
 
     ### Roster Identity
-    Describe the roster's overall construction and strongest
-    categories. Distinguish specialized builds from balanced ones.
+    Describe the roster's strongest categories and
+    overall construction.
 
     ### Strategic Trade-offs
-    Explain the most significant weaknesses, their severity,
-    and the potential costs of improving them.
+    Explain the primary weakness, its severity,
+    and the cost of addressing it.
 
     ### Recommendation
-    Provide exactly two actionable strategic recommendations.
-    Address the highest-priority weakness first.
-    Explain what each recommendation improves and which
-    existing strengths should be preserved.
+    Explain BOTH predetermined strategic options.
+    Use their exact titles.
+    Describe the benefits and risks of each.
 
-    Keep the entire response under 200 words.
+    Keep the response under 180 words.
     Avoid repeating all nine category scores.
     Do not include unnecessary introductions or conclusions.
     """
