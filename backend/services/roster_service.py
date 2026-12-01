@@ -185,6 +185,61 @@ def get_roster_diagnostics(
     return diagnostics
 
 
+MIN_GAMES = 45
+MIN_MINUTES = 18
+
+
+def analyze_player_playtime(player: Player) -> dict:
+
+    low_games = player.games_played < MIN_GAMES
+    low_minutes = player.minutes < MIN_MINUTES
+
+    concerns = []
+
+    if low_games:
+        concerns.append("limited_availability")
+
+    if low_minutes:
+        concerns.append("limited_playing_time")
+
+    return {
+        "player_id": player.id,
+        "player_name": player.name,
+        "games_played": player.games_played,
+        "minutes": player.minutes,
+        "concerns": concerns,
+        "flagged": bool(concerns),
+    }
+
+
+def get_roster_profile(players: list[Player]) -> dict:
+
+    player_profiles = [analyze_player_playtime(player) for player in players]
+
+    flagged_players = [profile for profile in player_profiles if profile["flagged"]]
+
+    low_games_count = sum(
+        "limited_availability" in profile["concerns"] for profile in player_profiles
+    )
+
+    low_minutes_count = sum(
+        "limited_playing_time" in profile["concerns"] for profile in player_profiles
+    )
+
+    flagged_count = len(flagged_players)
+    roster_size = len(players)
+
+    return {
+        "roster_size": roster_size,
+        "flagged_count": flagged_count,
+        "low_games_count": low_games_count,
+        "low_minutes_count": low_minutes_count,
+        "flagged_percentage": round(flagged_count / roster_size * 100, 1),
+        "high_risk": flagged_count / roster_size >= 0.25,
+        "flagged_players": flagged_players,
+    }
+
+
 def get_roster_analysis(player_ids: list[int]) -> dict:
 
     player_scores = get_roster_player_scores(player_ids)
@@ -207,4 +262,5 @@ def get_roster_analysis(player_ids: list[int]) -> dict:
         "category_classifications": classifications,
         "relative_categories": relative_categories,
         "roster_diagnostics": roster_diagnostics,
+        "roster_profile": get_roster_profile(get_rostered_players(player_ids)),
     }
