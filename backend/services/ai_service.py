@@ -445,6 +445,7 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
 
     diagnostics = roster_context["roster_diagnostics"]
     classifications = roster_context["category_classifications"]
+    profile = roster_context["roster_profile"]
 
     ranked = sorted(diagnostics, key=lambda category: diagnostics[category]["rank"])
 
@@ -466,14 +467,14 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
 
     primary = weak_categories[0] if weak_categories else ranked[-1]
 
+    primary_label = labels[primary]
+    primary_classification = classifications[primary]
+
     protect = [
         category
         for category in ranked
         if classifications[category] in {"strong", "elite"}
     ]
-
-    primary_label = labels[primary]
-    primary_classification = classifications[primary]
 
     improvement_methods = {
         "ft_percentage": (
@@ -519,7 +520,14 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
 
     improvement = improvement_methods[primary]
 
-    if primary_classification == "very weak":
+    consider_punt = primary_classification == "very weak" or (
+        primary_classification == "weak"
+        and len(weak_categories) == 1
+        and len(protect) >= 4
+        and not profile["high_risk"]
+    )
+
+    if consider_punt:
 
         options = [
             {
@@ -545,8 +553,6 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
                 ),
             },
         ]
-
-    profile = roster_context["roster_profile"]
 
     low_minute_players = [
         player
@@ -600,11 +606,22 @@ def build_roster_prompt(roster_context: dict) -> str:
     diagnostics = roster_context["roster_diagnostics"]
     classifications = roster_context["category_classifications"]
     profile = roster_context["roster_profile"]
+    plan = roster_context["strategy_plan"]
 
     ranked = sorted(diagnostics, key=lambda category: diagnostics[category]["rank"])
 
     strongest = ranked[:3]
     weakest = ranked[-3:]
+
+    very_weak_categories = [
+        category for category in ranked if classifications[category] == "very weak"
+    ]
+
+    strong_categories = [
+        category
+        for category in ranked
+        if classifications[category] in {"strong", "elite"}
+    ]
 
     category_summary = "\n".join(
         f"{diagnostics[category]['rank']}. "
@@ -628,8 +645,6 @@ def build_roster_prompt(roster_context: dict) -> str:
         for category in weakest
     )
 
-    plan = roster_context["strategy_plan"]
-
     protected = ", ".join(plan["protect"]) or "None"
 
     options_summary = "\n\n".join(
@@ -652,9 +667,20 @@ def build_roster_prompt(roster_context: dict) -> str:
     You are an expert fantasy basketball analyst specializing
     in nine-category head-to-head leagues.
 
-    All statistics, rankings, classifications, participation
-    data, and strategic options below were calculated or
-    determined by Python and are authoritative.
+    Your role is to interpret statistical evidence, evaluate
+    strategic alternatives, and recommend the best approach
+    for the roster.
+
+    Python has already calculated the statistics, rankings,
+    classifications, participation flags, and available strategies.
+    These are authoritative.
+
+    You are responsible for evaluating the strategies and
+    selecting the most appropriate recommendation.
+
+    ==================================================
+    ROSTER DATA
+    ==================================================
 
     TOP 3 RELATIVE STRENGTHS:
     {strongest_summary}
@@ -665,14 +691,17 @@ def build_roster_prompt(roster_context: dict) -> str:
     ALL CATEGORY RANKINGS (BEST TO WORST):
     {category_summary}
 
-    PRIMARY STRATEGIC CONCERN:
+    PRIMARY CATEGORY CONCERN:
     Category: {plan["primary_weakness"]}
     Classification: {plan["severity"]}
 
     CATEGORIES TO PROTECT:
     {protected}
 
-    ROSTER AVAILABILITY AND PLAYING TIME:
+    ==================================================
+    ROSTER PARTICIPATION
+    ==================================================
+
     Roster size: {profile["roster_size"]}
     Flagged players: {profile["flagged_count"]}
     Limited games played: {profile["low_games_count"]}
@@ -683,86 +712,148 @@ def build_roster_prompt(roster_context: dict) -> str:
     FLAGGED PLAYER DETAILS:
     {flagged_players_summary}
 
-    PREDETERMINED STRATEGIC OPTIONS:
+    ==================================================
+    STRATEGIC OPTIONS
+    ==================================================
+
     {options_summary}
 
-    INTERPRETATION RULES:
-    - Higher Z-scores are better in every category.
-    - Turnover Z-scores are already inverted; positive is better.
+    ==================================================
+    STRATEGIC DECISION CONTEXT
+    ==================================================
+
+    Number of Very Weak categories: {len(very_weak_categories)}
+    Number of Strong or Elite categories: {len(strong_categories)}
+    High participation risk: {profile["high_risk"]}
+
+    ==================================================
+    INTERPRETATION RULES
+    ==================================================
+
+    - Higher Z-scores are better in all nine categories.
+    - Turnover scores are already inverted; positive is better.
     - Relative rankings differ from absolute classifications.
+    - A relative strength is not necessarily Strong or Elite.
+    - A relative weakness is not necessarily Weak or Very Weak.
     - Classification labels indicate severity, not Z-scores.
-    - Use the exact classifications provided by Python.
-    - Never describe a numerical Z-score as a severity level.
-    - An Average category is not automatically objectively weak.
-    - Respect the supplied category rankings and classifications.
-    - Do not invent statistics, rankings, or player contributions.
-    - Do not automatically describe specialized rosters as balanced.
+    - Respect all supplied rankings and classifications.
+    - Do not invent statistics, player contributions, or injuries.
+    - Do not describe specialized rosters as balanced without evidence.
     - Strong and Elite categories should generally be protected.
 
-    PARTICIPATION AND AVAILABILITY RULES:
-    - Evaluate individual player participation when assessing
-    the roster's overall construction and competitiveness.
-    - Low games played indicates limited historical availability,
-    not necessarily injury.
-    - Low minutes may indicate limited opportunities or a
-    smaller rotation role.
-    - Low turnovers may reflect limited playing time or usage,
-    rather than strong overall roster construction.
-    - If participation risk is high, explicitly explain how
-    flagged players may limit the roster's production.
-    - When participation risk is high, do not describe the
-    roster as balanced or competitive solely because some
-    categories have relatively higher Z-scores.
-    - Distinguish relative category strengths from actual
-    roster depth and playing-time reliability.
-    - When multiple low-minute players are flagged, prioritize
-    evaluating roster-depth upgrades before major trades.
-    - Do not recommend automatically dropping players based
-    solely on limited games played or minutes.
-    - Only recommend replacing players when more productive
-    alternatives are available.
-    - Consider how replacements affect multiple categories.
-    - Participation statistics reflect the 2024-25 season,
-    not verified current injury status or playing time.
+    ==================================================
+    PARTICIPATION AND AVAILABILITY RULES
+    ==================================================
 
-    STRATEGY RULES:
-    - Python has already selected the strategic options.
-    - Do not invent new strategies or contradict the supplied options.
-    - Do not simply repeat the predetermined option descriptions.
-    - Explain why the options are relevant to this roster.
-    - Discuss the benefits, costs, and trade-offs of each option.
-    - Compare the options when multiple choices are available.
-    - Prioritize participation concerns when roster risk is high.
-    - Consider category specialization and intentional punt strategies.
-    - Protect established strengths whenever practical.
-    - Do not assume low games played means a player was injured.
-    - Do not describe relative strengths as objectively elite
-    unless their classification supports it.
-    - A Z-score is not a classification or severity label.
-    - All participation data is historical, not current injury data.
+    - Evaluate roster participation when considering strategies.
+    - Low games played does not necessarily indicate injury.
+    - Low minutes may reflect limited opportunities or rotation roles.
+    - Low turnovers may reflect low playing time or low usage.
+    - If participation risk is high, consider upgrading
+    low-production roster spots before restructuring the core.
+    - Do not recommend dropping players solely because of
+    limited games played or minutes.
+    - Recommend replacements only when better alternatives exist.
+    - Attribute participation concerns only to players actually flagged.
+    - A zero count means no players meet that specific condition.
+    - All participation data reflects the 2024-25 season,
+    not current injuries or future availability.
 
-    TASK:
-    Write exactly three sections:
+    ==================================================
+    STRATEGIC DECISION-MAKING RULES
+    ==================================================
+
+    1. Evaluate ALL predetermined strategic options before
+    choosing the best one.
+
+    2. Do not automatically recommend repairing the weakest
+    category. Consider whether doing so is worthwhile.
+
+    3. In nine-category head-to-head fantasy, a specialized
+    build can be more effective than balancing all categories.
+
+    4. If EXACTLY ONE category is Very Weak and FOUR or more
+    categories are Strong or Elite, strongly favour punting
+    the Very Weak category, unless the participation context
+    or other evidence provides a compelling reason not to.
+
+    5. Punting means intentionally accepting a category
+    weakness to protect or strengthen other winnable categories.
+
+    6. Punting one category does not inherently weaken other
+    categories. Actual player transactions determine trade-offs.
+
+    7. Repairing a Very Weak category may require sacrificing
+    established strengths. Evaluate whether this is worthwhile.
+
+    8. If several categories are Weak or Very Weak, do not assume
+    punting a single category will solve the roster's problems.
+
+    9. If participation risk is high and several players have
+    limited playing time, strongly consider upgrading roster
+    depth before category optimization or major trades.
+
+    10. When recommending improvements to FG% or FT%, consider
+        shooting volume as well as shooting accuracy.
+
+    11. Improving one category does not automatically improve
+        or weaken another category. Do not invent transaction
+        outcomes without actual trade or replacement data.
+
+    12. Evaluate how the preferred strategy affects the roster's
+        established strengths and overall category competitiveness.
+
+    13. Choose ONE preferred option from the supplied options.
+        Do not invent additional strategies.
+
+    14. Explain why your chosen option is preferable to the
+        alternatives, using evidence from the roster.
+
+    15. Do not claim any strategy guarantees matchup victories.
+
+    FINAL CONSISTENCY CHECK:
+    - Your conclusion must support the option you selected.
+    - Do not claim the selected option is worse than an alternative.
+    - Use exact backend classifications when describing categories.
+    - Do not invent changes in overall team value or matchup outcomes.
+    - Punting accepts a weakness; it does not directly repair it.
+
+    ==================================================
+    REQUIRED OUTPUT
+    ==================================================
+
+    Write exactly THREE sections:
 
     ### Roster Identity
-    Explain the team's construction and category profile.
-    Mention significant playing-time or availability concerns.
-    Do not simply list the category rankings.
+    Describe the roster's construction and meaningful strengths.
+    Distinguish specialized builds from balanced ones.
+    Mention significant participation concerns when relevant.
 
     ### Strategic Trade-offs
-    Explain what the team risks losing when addressing
-    its weaknesses. Discuss the consequences of improving
-    one category at the expense of another.
+    Explain the primary weakness, its classification,
+    and the potential consequences of addressing it.
+    Discuss the costs of repairing or punting categories
+    and any relevant roster-depth concerns.
 
     ### Recommendation
-    Provide decision guidance for the supplied strategic
-    options. Explain when each option makes sense and
-    which you would prioritize based on the available data.
-    Do not duplicate the Python-generated option descriptions.
-    Do not invent additional options.
+    Select the SINGLE best option from the predetermined
+    strategies and state its EXACT title.
 
-    Keep the entire response under 190 words.
-    Use specific basketball reasoning rather than generic advice.
+    Explain:
+    - WHY this option is best for the roster.
+    - WHAT strengths or categories it preserves.
+    - WHY the alternatives are less attractive.
+
+    For a roster with one Very Weak category and at least
+    four Strong or Elite categories, explicitly assess
+    whether punting is preferable to repairing it.
+
+    For a roster with high participation risk, explicitly
+    assess whether roster-depth upgrades should come first.
+
+    Keep the response under 220 words.
+    Use specific fantasy basketball reasoning.
+    Avoid repeating all nine category values.
     Do not include unnecessary introductions or conclusions.
     """
 
