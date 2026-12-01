@@ -49,3 +49,39 @@ def render_roster_stats(result: dict):
                 label=label,
                 value=formatted_value,
             )
+
+
+def render_category_rankings(result: dict):
+
+    st.subheader("Nine-Category Rankings")
+
+    diagnostics = result["roster_diagnostics"]
+    classifications = result["category_classifications"]
+
+    ranked_categories = sorted(
+        diagnostics.items(),
+        key=lambda item: item[1]["rank"],
+    )
+
+    rows = []
+
+    for category, data in ranked_categories:
+
+        rows.append(
+            {
+                "Rank": data["rank"],
+                "Category": CATEGORY_LABELS[category],
+                "Z-Score": round(data["score"], 3),
+                "Classification": classifications[category],
+            }
+        )
+
+    rankings_df = pd.DataFrame(rows)
+
+    st.bar_chart(rankings_df.set_index("Category")[["Z-Score"]])
+
+    st.dataframe(
+        rankings_df,
+        hide_index=True,
+        use_container_width=True,
+    )
