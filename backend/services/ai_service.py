@@ -15,10 +15,10 @@ CATEGORY_LABELS = {
     "assists": "Assists",
     "steals": "Steals",
     "blocks": "Blocks",
-    "threes_made": "3-Pointers Made",
-    "fg_pct": "Field Goal %",
-    "ft_pct": "Free Throw %",
+    "threes_made": "Three-Pointers",
     "turnovers": "Turnovers",
+    "fg_percentage": "FG%",
+    "ft_percentage": "FT%",
 }
 
 
@@ -424,7 +424,12 @@ Net rank-gap lean: {net_lean}"""
 
 
 def analyze_roster(player_ids: list[int]) -> dict:
+
     roster_context = roster_service.get_roster_analysis(player_ids)
+
+    strategy_plan = build_strategy_plan(roster_context, CATEGORY_LABELS)
+
+    roster_context["strategy_plan"] = strategy_plan
 
     prompt = build_roster_prompt(roster_context)
 
@@ -590,17 +595,7 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
 
 def build_roster_prompt(roster_context: dict) -> str:
 
-    labels = {
-        "points": "Points",
-        "rebounds": "Rebounds",
-        "assists": "Assists",
-        "steals": "Steals",
-        "blocks": "Blocks",
-        "threes_made": "Three-Pointers",
-        "turnovers": "Turnovers",
-        "fg_percentage": "FG%",
-        "ft_percentage": "FT%",
-    }
+    labels = CATEGORY_LABELS
 
     diagnostics = roster_context["roster_diagnostics"]
     classifications = roster_context["category_classifications"]
@@ -633,7 +628,7 @@ def build_roster_prompt(roster_context: dict) -> str:
         for category in weakest
     )
 
-    plan = build_strategy_plan(roster_context, labels)
+    plan = roster_context["strategy_plan"]
 
     protected = ", ".join(plan["protect"]) or "None"
 
@@ -731,50 +726,43 @@ def build_roster_prompt(roster_context: dict) -> str:
     not verified current injury status or playing time.
 
     STRATEGY RULES:
-    - The predetermined strategic options are authoritative.
-    - Explain every supplied option in its given priority order.
-    - Do not replace, rename, or invent strategic options.
-    - Prioritize the primary strategic concern.
-    - If upgrading roster depth is the first option, explain
-    why evaluating low-production players may be more
-    beneficial than restructuring the roster's core.
-    - Do not recommend preserving an ineffective roster
-    when Python identifies high participation risk.
-    - Punting is a deliberate strategic choice, not
-    automatically the best approach.
-    - Explain realistic benefits and trade-offs for each option.
-    - Protect existing strengths whenever practical.
-    - Account for shooting volume when discussing FG% or FT%.
-    - Consider player replacements rather than simply
-    adding players to an already full roster.
-    - Avoid generic recommendations to balance every category.
-    - Do not confuse individual participation concerns with
-    the overall roster's category performance.
+    - Python has already selected the strategic options.
+    - Do not invent new strategies or contradict the supplied options.
+    - Do not simply repeat the predetermined option descriptions.
+    - Explain why the options are relevant to this roster.
+    - Discuss the benefits, costs, and trade-offs of each option.
+    - Compare the options when multiple choices are available.
+    - Prioritize participation concerns when roster risk is high.
+    - Consider category specialization and intentional punt strategies.
+    - Protect established strengths whenever practical.
+    - Do not assume low games played means a player was injured.
+    - Do not describe relative strengths as objectively elite
+    unless their classification supports it.
+    - A Z-score is not a classification or severity label.
+    - All participation data is historical, not current injury data.
 
     TASK:
     Write exactly three sections:
 
     ### Roster Identity
-    Describe the roster's strongest categories, overall
-    construction, and any significant participation concerns.
-    Do not call a low-production roster balanced or competitive
-    without sufficient evidence.
+    Explain the team's construction and category profile.
+    Mention significant playing-time or availability concerns.
+    Do not simply list the category rankings.
 
     ### Strategic Trade-offs
-    Explain the primary category weakness using its exact
-    classification label. Discuss the costs of addressing it
-    and any significant participation or roster-depth concerns.
+    Explain what the team risks losing when addressing
+    its weaknesses. Discuss the consequences of improving
+    one category at the expense of another.
 
     ### Recommendation
-    Explain ALL predetermined strategic options in priority order.
-    Use their exact titles.
-    Describe the potential benefits and sacrifices of each option.
-    When upgrading roster depth is an option, explain why
-    replacing low-production players may be the best first move.
-    Do not introduce strategies not supplied by Python.
+    Provide decision guidance for the supplied strategic
+    options. Explain when each option makes sense and
+    which you would prioritize based on the available data.
+    Do not duplicate the Python-generated option descriptions.
+    Do not invent additional options.
 
-    Keep the entire response under 220 words.
-    Avoid repeating all nine category scores.
+    Keep the entire response under 190 words.
+    Use specific basketball reasoning rather than generic advice.
     Do not include unnecessary introductions or conclusions.
     """
 
