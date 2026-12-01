@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import altair as alt
 
 CATEGORY_LABELS = {
     "points": "Points",
@@ -58,33 +59,35 @@ def render_category_rankings(result: dict):
     diagnostics = result["roster_diagnostics"]
     classifications = result["category_classifications"]
 
-    ranked_categories = sorted(
-        diagnostics.items(),
-        key=lambda item: item[1]["rank"],
-    )
+    ranked_categories = sorted(diagnostics.items(), key=lambda item: item[1]["rank"])
 
     rows = []
 
     for category, data in ranked_categories:
-
         rows.append(
             {
                 "Rank": data["rank"],
                 "Category": CATEGORY_LABELS[category],
                 "Z-Score": round(data["score"], 3),
-                "Classification": classifications[category],
+                "Classification": classifications[category].title(),
             }
         )
 
     rankings_df = pd.DataFrame(rows)
 
-    st.bar_chart(rankings_df.set_index("Category")[["Z-Score"]])
-
-    st.dataframe(
-        rankings_df,
-        hide_index=True,
-        use_container_width=True,
+    chart = (
+        alt.Chart(rankings_df)
+        .mark_bar()
+        .encode(
+            x=alt.X("Z-Score:Q", title="Z-Score"),
+            y=alt.Y("Category:N", sort=rankings_df["Category"].tolist(), title=None),
+            tooltip=["Rank", "Category", "Z-Score", "Classification"],
+        )
     )
+
+    st.altair_chart(chart, use_container_width=True)
+
+    st.dataframe(rankings_df, hide_index=True, use_container_width=True)
 
 
 def render_player_contributors(result: dict):

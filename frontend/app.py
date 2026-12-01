@@ -2,6 +2,7 @@ import streamlit as st
 import requests
 
 from frontend.services.strategy_api import ask_strategy
+from components.roster_dashboard import display_roster_dashboard
 
 st.set_page_config(page_title="LeagueWinner", page_icon="🏀", layout="wide")
 
@@ -53,8 +54,7 @@ with player_tab:
         players = load_players()
 
         player_options = {
-            f"{player['name']} ({player['team']})": player["id"]
-            for player in players
+            f"{player['name']} ({player['team']})": player["id"] for player in players
         }
 
         selected_player = st.selectbox(
@@ -257,8 +257,7 @@ with roster_tab:
         players = load_players()
 
         player_options = {
-            f"{player['name']} ({player['team']})": player["id"]
-            for player in players
+            f"{player['name']} ({player['team']})": player["id"] for player in players
         }
 
         selected_players = st.multiselect(
@@ -274,18 +273,27 @@ with roster_tab:
 
         if roster_count < 12:
             st.info(
-                f"Select {12 - roster_count} more players "
-                "to analyze your roster."
+                f"Select {12 - roster_count} more players " "to analyze your roster."
             )
 
         selected_player_ids = [
             player_options[player_label] for player_label in selected_players
         ]
 
+        selected_roster_key = tuple(sorted(selected_player_ids))
+
+        if (
+            "roster_analysis_result" in st.session_state
+            and st.session_state.get("analyzed_roster_ids") != selected_roster_key
+        ):
+            st.session_state.pop("roster_analysis_result", None)
+            st.session_state.pop("analyzed_roster_ids", None)
+
         st.divider()
 
         if st.button("Analyze Roster", disabled=roster_count < 12):
-            st.session_state.pop("roster_analysis", None)
+
+            st.session_state.pop("roster_analysis_result", None)
 
             with st.spinner("Analyzing roster composition..."):
                 try:
@@ -294,18 +302,19 @@ with roster_tab:
                         json={"player_ids": selected_player_ids},
                         timeout=180,
                     )
+
                     analysis_response.raise_for_status()
 
-                    analysis_text = analysis_response.json()["analysis"]
+                    result = analysis_response.json()
 
-                    st.session_state["roster_analysis"] = analysis_text
+                    st.session_state["roster_analysis_result"] = result
+                    st.session_state["analyzed_roster_ids"] = selected_roster_key
 
                 except requests.RequestException as error:
                     st.error(f"Unable to generate roster analysis: {error}")
 
-        if "roster_analysis" in st.session_state:
-            st.subheader("AI Roster Analysis")
-            st.markdown(st.session_state["roster_analysis"])
+        if "roster_analysis_result" in st.session_state:
+            display_roster_dashboard(st.session_state["roster_analysis_result"])
 
     except requests.RequestException as error:
         st.error(f"Error: {error}")
@@ -339,14 +348,10 @@ with ask_tab:
                     st.session_state["rag_result"] = result
 
                 except requests.RequestException as error:
-                    st.error(
-                        f"Unable to connect to LeagueWinner: {error}"
-                    )
+                    st.error(f"Unable to connect to LeagueWinner: {error}")
 
                 except (KeyError, ValueError) as error:
-                    st.error(
-                        f"LeagueWinner returned an unexpected response: {error}"
-                    )
+                    st.error(f"LeagueWinner returned an unexpected response: {error}")
 
     if "rag_result" in st.session_state:
         result = st.session_state["rag_result"]
@@ -368,7 +373,6 @@ with ask_tab:
             )
 
 
-
 with trade_tab:
     st.header("Trade Analyzer")
 
@@ -381,8 +385,7 @@ with trade_tab:
         players = load_players()
 
         player_options = {
-            f"{player['name']} ({player['team']})": player["id"]
-            for player in players
+            f"{player['name']} ({player['team']})": player["id"] for player in players
         }
 
         selected_roster = st.multiselect(
@@ -399,14 +402,10 @@ with trade_tab:
 
         if roster_count < 12:
             st.info(
-                f"Select {12 - roster_count} more players "
-                "to build a valid roster."
+                f"Select {12 - roster_count} more players " "to build a valid roster."
             )
 
-        roster_ids = [
-            player_options[player]
-            for player in selected_roster
-        ]
+        roster_ids = [player_options[player] for player in selected_roster]
 
         st.divider()
         st.subheader("Proposed Trade")
@@ -419,9 +418,7 @@ with trade_tab:
         )
 
         available_incoming = [
-            player
-            for player in player_options
-            if player not in selected_roster
+            player for player in player_options if player not in selected_roster
         ]
 
         incoming_players = st.multiselect(
@@ -431,30 +428,17 @@ with trade_tab:
             key="trade_incoming",
         )
 
-        outgoing_ids = [
-            player_options[player]
-            for player in outgoing_players
-        ]
+        outgoing_ids = [player_options[player] for player in outgoing_players]
 
-        incoming_ids = [
-            player_options[player]
-            for player in incoming_players
-        ]
+        incoming_ids = [player_options[player] for player in incoming_players]
 
-        updated_roster_size = (
-            roster_count - len(outgoing_ids) + len(incoming_ids)
-        )
+        updated_roster_size = roster_count - len(outgoing_ids) + len(incoming_ids)
 
         st.write(f"Roster size after trade: {updated_roster_size}")
 
-        if (
-            outgoing_ids
-            and incoming_ids
-            and not 12 <= updated_roster_size <= 15
-        ):
+        if outgoing_ids and incoming_ids and not 12 <= updated_roster_size <= 15:
             st.warning(
-                "Your roster must contain between 12 and 15 players "
-                "after the trade."
+                "Your roster must contain between 12 and 15 players " "after the trade."
             )
 
         trade_ready = (
@@ -489,13 +473,9 @@ with trade_tab:
 
                     response_data = response.json()
 
-                    st.session_state["trade_analysis"] = (
-                        response_data["analysis"]
-                    )
+                    st.session_state["trade_analysis"] = response_data["analysis"]
 
-                    st.session_state["trade_ai_analysis"] = (
-                        response_data["ai_analysis"]
-                    )
+                    st.session_state["trade_ai_analysis"] = response_data["ai_analysis"]
 
                 except requests.RequestException as error:
                     st.error(f"Unable to analyze trade: {error}")
