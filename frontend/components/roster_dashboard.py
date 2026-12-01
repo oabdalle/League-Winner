@@ -85,3 +85,45 @@ def render_category_rankings(result: dict):
         hide_index=True,
         use_container_width=True,
     )
+
+
+def render_player_contributors(result: dict):
+
+    st.subheader("Player Contributions")
+
+    diagnostics = result["roster_diagnostics"]
+
+    ranked_categories = sorted(
+        diagnostics.items(),
+        key=lambda item: item[1]["rank"],
+    )
+
+    for category, data in ranked_categories:
+
+        label = CATEGORY_LABELS[category]
+        rank = data["rank"]
+        score = data["score"]
+
+        title = f"#{rank} {label} | {score:+.3f}"
+
+        with st.expander(title):
+
+            left, right = st.columns(2)
+
+            with left:
+                st.markdown("**Top 3 Contributors**")
+
+                for player in data["top_contributors"]:
+                    name = player["player_name"]
+                    value = player["category_score"]
+
+                    st.write(f"{name}: {value:+.3f}")
+
+            with right:
+                st.markdown("**Bottom 3 Contributors**")
+
+                for player in data["bottom_contributors"]:
+                    name = player["player_name"]
+                    value = player["category_score"]
+
+                    st.write(f"{name}: {value:+.3f}")
