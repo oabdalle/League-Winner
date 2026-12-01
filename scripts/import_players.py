@@ -14,6 +14,7 @@ COLUMN_MAPPING = {
     "PLAYER_NAME": "name",
     "TEAM_ABBREVIATION": "team",
     "GP": "games_played",
+    "MIN": "minutes",
     "PTS": "points",
     "REB": "rebounds",
     "AST": "assists",

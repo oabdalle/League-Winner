@@ -7,6 +7,7 @@ class Player(BaseModel):
     team: str
 
     games_played: int = Field(ge=0)
+    minutes: float = Field(ge=0)
     points: float = Field(ge=0)
     rebounds: float = Field(ge=0)
     assists: float = Field(ge=0)
@@ -26,6 +27,7 @@ class Player(BaseModel):
 class ChatRequest(BaseModel):
     prompt: str
 
+
 class StrategyQuestion(BaseModel):
     question: str = Field(min_length=1)
 
@@ -36,6 +38,7 @@ class StrategyQuestion(BaseModel):
             raise ValueError("Question cannot be empty")
 
         return question.strip()
+
 
 class RosterRequest(BaseModel):
     player_ids: list[int] = Field(min_length=12, max_length=15)
@@ -69,4 +72,3 @@ class TradeRequest(BaseModel):
             raise ValueError("Duplicate players cannot be included in a trade")
 
         return player_ids
-
