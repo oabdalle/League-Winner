@@ -127,3 +127,33 @@ def render_player_contributors(result: dict):
                     value = player["category_score"]
 
                     st.write(f"{name}: {value:+.3f}")
+
+
+def render_ai_analysis(result: dict):
+
+    st.subheader("LeagueWinner AI Analysis")
+
+    st.markdown(result["analysis"])
+
+    st.caption(
+        "AI-generated strategy analysis. "
+        "Refer to the calculated statistics above "
+        "for exact rankings and contributions."
+    )
+
+
+def display_roster_dashboard(result: dict):
+
+    render_roster_stats(result)
+
+    st.divider()
+
+    render_category_rankings(result)
+
+    st.divider()
+
+    render_player_contributors(result)
+
+    st.divider()
+
+    render_ai_analysis(result)
