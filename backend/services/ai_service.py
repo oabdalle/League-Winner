@@ -414,7 +414,7 @@ Net rank-gap lean: {net_lean}"""
     If there are no weaknesses to be listed, cut out this section entirely rather than leaving a blank section
 
     Fantasy Basketball Verdict:
-{verdict_instructions}
+    {verdict_instructions}
 
     {length_rule}
     """
@@ -426,244 +426,182 @@ Net rank-gap lean: {net_lean}"""
 def analyze_roster(player_ids: list[int]) -> dict:
     roster_context = roster_service.get_roster_analysis(player_ids)
 
-    roster_stats = roster_context["roster_stats"]
-    roster_scores = roster_context["roster_scores"]
-    classifications = roster_context["category_classifications"]
-    relative_categories = roster_context["relative_categories"]
-    roster_diagnostics = roster_context["roster_diagnostics"]
+    prompt = build_roster_prompt(roster_context)
 
-    CATEGORY_LABELS = {
+    response = generate_response(prompt)
+
+    return {
+        "analysis": response,
+        **roster_context,
+    }
+
+
+def build_roster_prompt(roster_context: dict) -> str:
+    labels = {
         "points": "Points",
         "rebounds": "Rebounds",
         "assists": "Assists",
         "steals": "Steals",
         "blocks": "Blocks",
-        "threes_made": "Three-Pointers Made",
+        "threes_made": "Three-Pointers",
         "turnovers": "Turnovers",
-        "fg_percentage": "Field Goal Percentage",
-        "ft_percentage": "Free Throw Percentage",
+        "fg_percentage": "FG%",
+        "ft_percentage": "FT%",
     }
 
-    formatted_relative = {
-        group: [CATEGORY_LABELS[category] for category in categories]
-        for group, categories in relative_categories.items()
-    }
+    diagnostics = roster_context["roster_diagnostics"]
+    classifications = roster_context["category_classifications"]
 
-    formatted_diagnostics = []
+    ranked = sorted(diagnostics, key=lambda category: diagnostics[category]["rank"])
 
-    for category, data in roster_diagnostics.items():
-        category_name = CATEGORY_LABELS[category]
+    strongest = ranked[:3]
+    weakest = ranked[-3:]
 
-        top_players = ", ".join(
-            f"{player['player_name']} "
-            f"(contribution: {player['category_score']:.2f})"
-            for player in data["top_contributors"]
+    def format_categories(categories):
+        return "\n".join(
+            f"- {labels[category]}: "
+            f"{diagnostics[category]['score']:+.3f} "
+            f"({classifications[category]})"
+            for category in categories
         )
 
-        bottom_players = ", ".join(
-            f"{player['player_name']} "
-            f"(contribution: {player['category_score']:.2f})"
-            for player in data["bottom_contributors"]
+    strongest_summary = format_categories(strongest)
+    weakest_summary = format_categories(weakest)
+
+    priorities = get_roster_priorities(roster_context)
+
+    priority_labels = [labels[category] for category in priorities["prioritize"]]
+
+    protect_labels = [labels[category] for category in priorities["protect"]]
+
+    category_lines = []
+
+    for category in ranked:
+        data = diagnostics[category]
+
+        category_lines.append(
+            f"{data['rank']}. {labels[category]}: "
+            f"{data['score']:+.3f} "
+            f"({classifications[category]})"
         )
 
-        formatted_diagnostics.append(
-            f"Rank #{data['rank']}: {category_name}\n"
-            f"Top contributors: {top_players}\n"
-            f"Lowest contributors: {bottom_players}"
-        )
+    category_summary = "\n".join(category_lines)
 
-    diagnostic_context = "\n\n".join(formatted_diagnostics)
+    return f"""
+    You are an expert fantasy basketball analyst specializing
+    in nine-category head-to-head leagues.
 
-    prompt = f"""
-    You are an expert fantasy basketball analyst evaluating a roster
-    for a standard nine-category (9-CAT) fantasy basketball league.
+    All statistics, rankings, and classifications below were
+    calculated by the Python backend and are authoritative.
 
-    DATASET:
-    - 2024-25 NBA regular season.
-    - All player statistics are per-game averages.
-    - The reference dataset contains 569 NBA players.
-    - This analysis is retrospective, not a future projection.
+    TOP 3 RELATIVE STRENGTHS:
+    {strongest_summary}
 
-    ROSTER STATISTICS (PRECALCULATED BY PYTHON):
-    {roster_stats}
+    BOTTOM 3 RELATIVE WEAKNESSES:
+    {weakest_summary}
 
-    CATEGORY Z-SCORES (INTERNAL ANALYSIS ONLY):
-    {roster_scores}
+    ALL CATEGORY RANKINGS (BEST TO WORST):
+    {category_summary}
 
-    ABSOLUTE CATEGORY CLASSIFICATIONS:
-    {classifications}
+    STRATEGIC PRIORITIES:
+    Categories requiring attention:
+    {", ".join(priority_labels) or "None"}
 
-    RELATIVE ROSTER STRENGTHS AND WEAKNESSES:
-    {formatted_relative}
+    Categories to protect:
+    {", ".join(protect_labels) or "None"}
 
-    ROSTER DIAGNOSTICS:
-    {diagnostic_context}
+    INTERPRETATION RULES:
+    - Higher Z-scores are better in every category.
+    - Turnover scores are already inverted; positive is better.
+    - Rankings represent relative roster strengths and weaknesses.
+    - Classifications represent absolute performance.
+    - Do not confuse relative weaknesses with objectively weak categories.
+    - Do not invent statistics, rankings, or player contributions.
+    - Do not mention individual player names.
+    - Do not automatically describe specialized rosters as balanced.
+    - Consider punt strategies when appropriate.
 
-    ANALYSIS RULES:
-    - Use only the supplied statistics, scores, and classifications.
-    - Never invent statistics, rankings, injuries, or projections.
-    - Never recalculate, override, or contradict Python's results.
-    - Higher category z-scores indicate better fantasy performance.
-    - Lower turnovers are preferable.
-    - FG% and FT% scores account for shooting attempt volume.
+    RECOMMENDATION RULES:
+    1. Prioritize categories classified as Very Weak or Weak.
+    2. Address the highest-priority weakness first.
+    3. Do not prioritize Average categories over Weak or Very Weak
+    categories without a clear strategic justification.
+    4. Every recommendation must directly address a weakness
+    or explain a meaningful strategic trade-off.
+    5. Do not recommend acquiring players primarily to improve
+    categories already classified as Strong or Elite.
+    6. Protect existing strengths whenever possible.
+    7. If a category is Very Weak, evaluate whether intentionally
+    punting it is more practical than trying to improve it.
+    8. Do not recommend punting multiple categories without
+    explaining the competitive risks.
+    9. Recommend player archetypes based on the specific
+    statistical improvements they provide.
+    10. Do not suggest that adding a player automatically lowers
+        roster turnovers; consider the impact of replacing players.
+    11. If no categories are Weak or Very Weak, focus on improving
+        relative weaknesses without overstating their severity.
+    12. Avoid generic recommendations to simply balance the roster.
 
-    CATEGORY SELECTION:
-    - Use RELATIVE ROSTER STRENGTHS AND WEAKNESSES as the
-    authoritative source for selecting the top three and
-    bottom three categories.
-    - Use ROSTER DIAGNOSTICS to identify individual contributors
-    within those selected categories.
-    - Never substitute categories based on individual player scores.
-    - Identify exactly three relative strengths and three
-    relative weaknesses.
-    - Preserve their Python-calculated ranking order.
+    TASK:
+    Write a concise, actionable fantasy basketball analysis
+    using exactly three sections:
 
-    ABSOLUTE VS RELATIVE PERFORMANCE:
-    - Absolute classifications describe category performance relative
-    to the reference player dataset.
-    - Relative strengths are the three highest-scoring categories
-    within this roster.
-    - Relative weaknesses are the three lowest-scoring categories
-    within this roster.
-    - Relative rankings do not establish absolute category quality.
-    - A category classified as average must be described as average
-    in absolute terms, regardless of its relative ranking.
-    - Never describe an average category as elite, dominant,
-    exceptional, significantly strong, or objectively weak.
-    - A relative strength may still be objectively weak.
-    - A relative weakness may still be objectively strong.
-    - Never describe average-classified categories as struggling,
-    poor, or significantly weak solely because they rank
-    in the roster's bottom three.
-    - Explicitly state each category's exact absolute classification.
-    - Never introduce classifications that are absent from Python.
+    ### Roster Identity
+    Describe the roster's overall construction and strongest
+    categories. Distinguish specialized builds from balanced ones.
 
-    PLAYER CONTRIBUTIONS:
-    - For each selected category, identify exactly three contributors
-    from ROSTER DIAGNOSTICS.
-    - For relative strengths, use the three top contributors.
-    - For relative weaknesses, use the three lowest contributors.
-    - Preserve their supplied order and use their exact names.
-    - Never omit a contributor or substitute another player.
-    - Use individual contribution scores to distinguish the
-    leading, second, and third contributors.
-    - Contribution scores are internal evidence only.
-    - Never display individual contribution scores or z-scores.
-    - A bottom-three contributor does not necessarily have
-    a negative contribution.
-    - Individual category contributions do not determine
-    a player's overall fantasy value.
-    - Do not recommend dropping or trading a specific player
-    based solely on one category's contribution.
+    ### Strategic Trade-offs
+    Explain the most significant weaknesses, their severity,
+    and the potential costs of improving them.
 
-    FANTASY BASKETBALL CONTEXT:
-    - Discuss statistical contributions to nine-category fantasy scoring.
-    - Focus on fantasy roster construction and category balance.
-    - Do not discuss real-world basketball tactics, defensive schemes,
-    floor spacing, or protecting the paint.
-    - Never speculate about a player's skills, playing style,
-    decision-making, or reasons for statistical production.
-    - Do not use unsupported explanations.
-    - If individual per-game statistics are unavailable,
-    describe relative contributions without inventing explanations.
-    - For turnovers, discuss turnover-category performance,
-    not ball-handling ability or decision-making.
-    - Do not treat low turnovers alone as evidence of
-    strong overall fantasy value.
-    - Do not claim the roster will win or lose specific categories
-    without opponent data.
-    - Do not infer future upside, ceilings, or projections
-    from retrospective statistics.
+    ### Recommendation
+    Provide exactly two actionable strategic recommendations.
+    Address the highest-priority weakness first.
+    Explain what each recommendation improves and which
+    existing strengths should be preserved.
 
-    FANTASY RECOMMENDATIONS:
-    - Prioritize improving the three weakest relative categories
-    while maintaining the roster's existing relative strengths.
-    - Recommend improvements through fantasy roster construction,
-    acquisitions, or trades.
-    - Base recommendations on overall category balance,
-    not an individual player's contribution to one category.
-    - Do not recommend specific trade targets without supporting data.
-    - Do not suggest strengthening the strongest relative categories
-    at the expense of the weakest ones.
-    - Avoid generic advice such as "acquire better players"
-    or "trade underperforming players."
-
-    OUTPUT RULES:
-    - Never display raw z-scores, numerical category scores,
-    or individual contribution scores.
-    - Use player names without parenthesized contribution values.
-    - Translate analytical results into clear fantasy language.
-    - Respect the exact absolute classifications supplied.
-    - Never exaggerate average categories as significant strengths
-    or significant weaknesses.
-    - Do not repeat category lists in unnecessary sections.
-    - Use exactly the four main headings specified below.
-    - Do not create additional headings or subsections.
-    - Bullet points are permitted for individual categories.
-    - Keep Roster Overview and Fantasy Basketball Verdict
-    to approximately two or three sentences each.
-    - Allow Category Strengths and Category Weaknesses
-    approximately one or two sentences per category.
-    - Avoid repetitive explanations and unsupported adjectives.
-    - Do not include an introduction or conclusion outside
-    the four required sections.
-    - Never mention the term "z-score" or describe
-    underlying mathematical calculations in the response.
-    - Display contributor names ONLY, without contribution values.
-    - Do not generate explanations of player skills or playing style.
-    - When describing a category's lowest contributors, do not
-    invent positive attributes to offset their low contribution.
-    - Never describe an average-classified category as struggling,
-    poor, or objectively weak.
-    - Recommendations must target acquiring or trading players
-    with different statistical profiles, not improving the
-    basketball skills of existing players.
-
-    FORMATTING RULES:
-    - Use Markdown formatting.
-    - Each main section heading must begin with "### ".
-    - Put a blank line after each heading.
-    - Do not place headings and descriptions on the same line.
-
-    RESPONSE FORMAT:
-
-    ### Roster Overview
-    Summarize the roster's overall nine-category composition.
-    Explain whether the absolute classifications indicate
-    a balanced or uneven roster.
-    Briefly identify the strongest and weakest relative categories
-    without exaggerating their absolute performance.
-
-    ### Category Strengths
-    Use exactly three bullet points, one per relative category.
-    Each bullet must include:
-    - Category name and absolute classification.
-    - Exactly three leading contributor names.
-    - One short sentence comparing their relative contributions.
-    - No numerical contribution values or speculative explanations.
-
-    ### Category Weaknesses
-    Use exactly three bullet points, one per relative category.
-    Each bullet must include:
-    - Category name and absolute classification.
-    - Exactly three lowest contributor names.
-    - One short sentence explaining their relative contributions.
-    - No numerical contribution values or speculative explanations.
-
-    ### Fantasy Basketball Verdict
-    Assess the roster's overall category balance.
-    Prioritize improvements to its weakest relative categories.
-    Recommend category-focused trades or acquisitions while
-    preserving existing relative strengths.
-    Do not introduce unsupported predictions or player evaluations.
-
-    Keep the entire response concise, accurate, and evidence-based.
+    Keep the entire response under 200 words.
+    Avoid repeating all nine category scores.
+    Do not include unnecessary introductions or conclusions.
     """
 
-    response = generate_response(prompt)
+
+def get_roster_priorities(roster_context: dict) -> dict:
+    diagnostics = roster_context["roster_diagnostics"]
+    classifications = roster_context["category_classifications"]
+
+    severity = {
+        "very weak": 2,
+        "weak": 1,
+    }
+    priority_categories = [
+        category
+        for category, classification in classifications.items()
+        if classification.lower() in severity
+    ]
+
+    priority_categories.sort(
+        key=lambda category: (
+            -severity[classifications[category].lower()],
+            diagnostics[category]["score"],
+        )
+    )
+
+    protect_categories = [
+        category
+        for category, classification in classifications.items()
+        if classification.lower() in {"strong", "elite"}
+    ]
+
+    protect_categories.sort(
+        key=lambda category: diagnostics[category]["score"],
+        reverse=True,
+    )
+
     return {
-        "analysis": response,
-        **roster_context,
+        "prioritize": priority_categories,
+        "protect": protect_categories,
     }
 
 
