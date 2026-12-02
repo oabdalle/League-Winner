@@ -1,6 +1,12 @@
+import re
+import logging
+
 from ollama import chat
 from backend.services import player_service, analytics_service, roster_service
 from backend.services.rag_service import analyze_trade_strategy
+from pydantic import BaseModel, Field, ValidationError
+
+logger = logging.getLogger("uvicorn.error")
 
 SYSTEM_PROMPT = """You are LeagueWinner, a highly skilled AI assistant specializing in NBA fantasy basketball.
 Focus on 9-category fantasy basketball analysis.
@@ -427,95 +433,77 @@ def analyze_roster(player_ids: list[int]) -> dict:
 
     roster_context = roster_service.get_roster_analysis(player_ids)
 
-    strategy_plan = build_strategy_plan(roster_context, CATEGORY_LABELS)
-
-    roster_context["strategy_plan"] = strategy_plan
+    roster_context["strategy_plan"] = build_strategy_plan(
+        roster_context, CATEGORY_LABELS
+    )
 
     prompt = build_roster_prompt(roster_context)
 
-    response = generate_response(prompt)
+    ai_result = generate_roster_ai(prompt, roster_context)
 
-    return {
-        "analysis": response,
-        **roster_context,
-    }
+    if ai_result is None:
+        analysis = (
+            "### AI Analysis Unavailable\n\n"
+            "Ollama's analysis could not be validated. "
+            "Please refer to the calculated category rankings, "
+            "roster diagnostics, and strategic options above."
+        )
+
+    else:
+        selected_option = next(
+            option
+            for option in roster_context["strategy_plan"]["options"]
+            if option["id"] == ai_result.recommended_option_id
+        )
+
+        recommendation_title = selected_option["title"]
+
+        analysis = (
+            f"### Roster Identity\n"
+            f"{ai_result.roster_identity}\n\n"
+            f"### Strategic Trade-offs\n"
+            f"{ai_result.strategic_tradeoffs}\n\n"
+            f"### Recommendation\n"
+            f"**{recommendation_title}**\n\n"
+            f"{ai_result.recommendation_reason}\n\n"
+            f"**Strategy Risks:** "
+            f"{ai_result.strategy_risks}"
+        )
+
+    return {"analysis": analysis, **roster_context}
 
 
 def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
-
     diagnostics = roster_context["roster_diagnostics"]
     classifications = roster_context["category_classifications"]
     profile = roster_context["roster_profile"]
 
-    ranked = sorted(diagnostics, key=lambda category: diagnostics[category]["rank"])
+    ranked = sorted(diagnostics, key=lambda cat: diagnostics[cat]["rank"])
 
-    severity = {
-        "very weak": 2,
-        "weak": 1,
-    }
+    severity = {"very weak": 2, "weak": 1}
 
-    weak_categories = [
-        category for category in ranked if classifications[category] in severity
-    ]
+    weak_categories = [cat for cat in ranked if classifications[cat] in severity]
 
     weak_categories.sort(
-        key=lambda category: (
-            -severity[classifications[category]],
-            diagnostics[category]["score"],
-        )
+        key=lambda cat: (-severity[classifications[cat]], diagnostics[cat]["score"])
     )
 
     primary = weak_categories[0] if weak_categories else ranked[-1]
-
     primary_label = labels[primary]
     primary_classification = classifications[primary]
 
-    protect = [
-        category
-        for category in ranked
-        if classifications[category] in {"strong", "elite"}
-    ]
+    protect = [cat for cat in ranked if classifications[cat] in {"strong", "elite"}]
 
     improvement_methods = {
-        "ft_percentage": (
-            "Replace negative FT-impact players with "
-            "efficient, high-volume free-throw shooters, "
-            "accounting for shooting attempts."
-        ),
-        "fg_percentage": (
-            "Replace negative FG-impact players with "
-            "efficient, high-volume field-goal shooters, "
-            "accounting for shooting attempts."
-        ),
-        "turnovers": (
-            "Replace high-turnover players with lower-turnover "
-            "alternatives while considering lost production "
-            "in other categories."
-        ),
-        "threes_made": (
-            "Target high-volume three-point shooters "
-            "without unnecessarily sacrificing existing strengths."
-        ),
-        "points": (
-            "Target higher-scoring players while considering "
-            "their impact on percentages and turnovers."
-        ),
-        "rebounds": (
-            "Target stronger rebounders without unnecessarily "
-            "sacrificing other category production."
-        ),
-        "assists": (
-            "Target playmakers who improve assists while "
-            "accounting for their turnover production."
-        ),
-        "steals": (
-            "Target players with strong steal production "
-            "without unnecessarily sacrificing offense."
-        ),
-        "blocks": (
-            "Target shot-blockers who improve defensive production "
-            "without unnecessarily sacrificing other categories."
-        ),
+        "ft_percentage": "Replace negative FT-impact players with efficient, high-volume free-throw shooters, accounting for shooting attempts.",
+        "fg_percentage": "Replace negative FG-impact players with efficient, high-volume field-goal shooters, accounting for shooting attempts.",
+        "turnovers": "Replace high-turnover players with lower-turnover alternatives while considering lost production in other categories.",
+        "threes_made": "Target high-volume three-point shooters without unnecessarily sacrificing existing strengths.",
+        "points": "Target higher-scoring players while considering their impact on percentages and turnovers.",
+        "rebounds": "Target stronger rebounders without unnecessarily sacrificing other category production.",
+        "assists": "Target playmakers who improve assists while accounting for their turnover production.",
+        "steals": "Target players with strong steal production without unnecessarily sacrificing offense.",
+        "blocks": "Target shot-blockers who improve defensive production without unnecessarily sacrificing other categories.",
     }
 
     improvement = improvement_methods[primary]
@@ -528,23 +516,31 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
     )
 
     if consider_punt:
-
         options = [
             {
+                "id": "punt",
                 "title": f"Consider punting {primary_label}",
                 "action": (
                     f"Accept the weakness in {primary_label} "
                     "and focus resources on other winnable categories."
                 ),
             },
-            {"title": f"Attempt to repair {primary_label}", "action": improvement},
+            {
+                "id": "repair",
+                "title": f"Attempt to repair {primary_label}",
+                "action": improvement,
+            },
         ]
 
     else:
-
         options = [
-            {"title": f"Improve {primary_label}", "action": improvement},
             {
+                "id": "improve",
+                "title": f"Improve {primary_label}",
+                "action": improvement,
+            },
+            {
+                "id": "preserve",
                 "title": "Preserve the current build",
                 "action": (
                     f"Accept the relative weakness in {primary_label} "
@@ -555,27 +551,24 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
         ]
 
     low_minute_players = [
-        player
-        for player in profile["flagged_players"]
-        if "limited_playing_time" in player["concerns"]
+        p for p in profile["flagged_players"] if "limited_playing_time" in p["concerns"]
     ]
 
     if low_minute_players:
+        low_minute_players.sort(key=lambda p: p["minutes"])
 
-        low_minute_players.sort(key=lambda player: player["minutes"])
-
-        candidate_names = ", ".join(
-            player["player_name"] for player in low_minute_players[:3]
-        )
+        candidates = ", ".join(p["player_name"] for p in low_minute_players[:3])
 
         depth_option = {
+            "id": "upgrade_depth",
             "title": "Upgrade Low-Production Roster Spots",
             "action": (
                 f"Review the playing time and fantasy value of "
-                f"{candidate_names}. Consider replacing low-minute "
+                f"{candidates}. Consider replacing low-minute "
                 f"players with more productive options who improve "
-                f"{primary_label} while preserving established strengths. "
-                f"Verify current roles and availability before dropping anyone."
+                f"{primary_label} while preserving established "
+                "strengths. Verify current roles and availability "
+                "before dropping anyone."
             ),
         }
 
@@ -594,7 +587,7 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
     return {
         "primary_weakness": primary_label,
         "severity": primary_classification,
-        "protect": [labels[category] for category in protect],
+        "protect": [labels[cat] for cat in protect],
         "options": options,
     }
 
@@ -648,8 +641,11 @@ def build_roster_prompt(roster_context: dict) -> str:
     protected = ", ".join(plan["protect"]) or "None"
 
     options_summary = "\n\n".join(
-        f"OPTION {index}: {option['title']}\n" f"{option['action']}"
-        for index, option in enumerate(plan["options"], start=1)
+        f"OPTION {i}\n"
+        f"ID: {opt['id']}\n"
+        f"Title: {opt['title']}\n"
+        f"Action: {opt['action']}"
+        for i, opt in enumerate(plan["options"], 1)
     )
 
     flagged_players_summary = "\n".join(
@@ -822,39 +818,41 @@ def build_roster_prompt(roster_context: dict) -> str:
     REQUIRED OUTPUT
     ==================================================
 
-    Write exactly THREE sections:
+    Return a JSON object containing exactly five fields:
 
-    ### Roster Identity
-    Describe the roster's construction and meaningful strengths.
-    Distinguish specialized builds from balanced ones.
-    Mention significant participation concerns when relevant.
+    roster_identity:
+    Provide a detailed natural-language analysis of the roster's
+    construction, category strengths and weaknesses, and meaningful
+    participation concerns.
 
-    ### Strategic Trade-offs
-    Explain the primary weakness, its classification,
-    and the potential consequences of addressing it.
-    Discuss the costs of repairing or punting categories
-    and any relevant roster-depth concerns.
+    strategic_tradeoffs:
+    Explain the relationships between categories, including what
+    the roster might sacrifice by attempting to repair weaknesses.
 
-    ### Recommendation
-    Select the SINGLE best option from the predetermined
-    strategies and state its EXACT title.
+    recommended_option_id:
+    Independently select ONE of the strategy IDs provided in the
+    STRATEGIC OPTIONS section.
 
-    Explain:
-    - WHY this option is best for the roster.
-    - WHAT strengths or categories it preserves.
-    - WHY the alternatives are less attractive.
+    Return ONLY the exact ID (for example, "punt" or "repair").
+    Do not return the strategy title or option number.
+    Do not invent new IDs.
 
-    For a roster with one Very Weak category and at least
-    four Strong or Elite categories, explicitly assess
-    whether punting is preferable to repairing it.
+    recommendation_reason:
+    Explain why the selected strategy is preferable to the other
+    available options, using this roster's actual characteristics.
 
-    For a roster with high participation risk, explicitly
-    assess whether roster-depth upgrades should come first.
+    strategy_risks:
+    Explain the main risks and disadvantages of following the
+    selected strategy.
 
-    Keep the response under 220 words.
-    Use specific fantasy basketball reasoning.
-    Avoid repeating all nine category values.
-    Do not include unnecessary introductions or conclusions.
+    REQUIREMENTS:
+    - Use exact Python-provided category classifications.
+    - Distinguish relative rankings from absolute strengths.
+    - Do not invent statistics, player injuries, or outcomes.
+    - The recommendation explanation must support the selected strategy.
+    - You must independently select the preferred strategy.
+    - Return valid JSON only, without Markdown headings.
+    - Keep the basketball analysis detailed but avoid repetition.
     """
 
 
@@ -894,6 +892,166 @@ def get_roster_priorities(roster_context: dict) -> dict:
         "prioritize": priority_categories,
         "protect": protect_categories,
     }
+
+
+class RosterAIResponse(BaseModel):
+    roster_identity: str = Field(min_length=1)
+    strategic_tradeoffs: str = Field(min_length=1)
+    recommended_option_id: str = Field(min_length=1)
+    recommendation_reason: str = Field(min_length=1)
+    strategy_risks: str = Field(min_length=1)
+
+
+CATEGORY_ALIASES = {
+    "points": ["Points"],
+    "rebounds": ["Rebounds"],
+    "assists": ["Assists"],
+    "steals": ["Steals"],
+    "blocks": ["Blocks"],
+    "threes_made": ["3PM", "Three-Pointers", "Three Pointers"],
+    "turnovers": ["Turnovers"],
+    "fg_percentage": ["FG%", "Field Goal Percentage"],
+    "ft_percentage": ["FT%", "Free Throw Percentage"],
+}
+
+CLASSIFICATION_PATTERN = (
+    r"very[\s-]+weak|below[\s-]+average|" r"elite|strong|average|weak"
+)
+
+
+def validate_roster_ai_response(
+    analysis: RosterAIResponse, roster_context: dict
+) -> list[str]:
+
+    errors = []
+
+    classifications = roster_context["category_classifications"]
+    strategy_plan = roster_context["strategy_plan"]
+
+    allowed_ids = {option["id"] for option in strategy_plan["options"]}
+
+    if analysis.recommended_option_id not in allowed_ids:
+        errors.append(
+            f"Unsupported recommendation ID: "
+            f"'{analysis.recommended_option_id}'. "
+            f"Allowed IDs: {sorted(allowed_ids)}"
+        )
+
+    narrative = " ".join(
+        [
+            analysis.roster_identity,
+            analysis.strategic_tradeoffs,
+            analysis.recommendation_reason,
+            analysis.strategy_risks,
+        ]
+    )
+
+    for category, expected in classifications.items():
+
+        aliases = CATEGORY_ALIASES.get(category, [])
+        if not aliases:
+            continue
+
+        alias_pattern = "|".join(
+            re.escape(alias) for alias in sorted(aliases, key=len, reverse=True)
+        )
+
+        category_pattern = rf"(?<!\w)(?:{alias_pattern})(?!\w)"
+
+        patterns = [
+            rf"{category_pattern}\s*"
+            rf"(?:\(\s*|:\s*|[-–—]\s*|"
+            rf"\s+(?:(?:is|are|was|were|remains?|"
+            rf"classified\s+as|rated\s+as)\s+)?)"
+            rf"(?:an?\s+)?"
+            rf"(?P<classification>{CLASSIFICATION_PATTERN})\b",
+            rf"(?<!\w)"
+            rf"(?P<classification>{CLASSIFICATION_PATTERN})"
+            rf"\s+(?:in\s+|for\s+)?{category_pattern}",
+        ]
+
+        for pattern in patterns:
+            for match in re.finditer(pattern, narrative, flags=re.IGNORECASE):
+
+                claimed = match.group("classification").lower().replace("-", " ")
+
+                actual = expected.lower()
+
+                if claimed != actual:
+                    errors.append(
+                        f"{category}: Ollama described it as "
+                        f"'{claimed}', but Python classifies "
+                        f"it as '{actual}'. "
+                        f"Problematic text: '{match.group(0)}'"
+                    )
+
+    return list(dict.fromkeys(errors))
+
+
+def generate_roster_ai(prompt: str, roster_context: dict) -> RosterAIResponse | None:
+
+    allowed_ids = {
+        option["id"] for option in roster_context["strategy_plan"]["options"]
+    }
+
+    messages = [{"role": "user", "content": prompt}]
+
+    for attempt in range(2):
+
+        response = chat(
+            model="llama3.2:3b",
+            messages=messages,
+            format=RosterAIResponse.model_json_schema(),
+            options={"temperature": 0, "seed": 42},
+        )
+
+        raw_response = response.message.content
+
+        try:
+            analysis = RosterAIResponse.model_validate_json(raw_response)
+
+            errors = validate_roster_ai_response(analysis, roster_context)
+
+        except ValidationError as error:
+            errors = [f"Invalid response structure: {str(error)[:1000]}"]
+
+        if errors:
+            logger.warning(
+                "Roster AI attempt %d failed validation: %s", attempt + 1, errors
+            )
+        else:
+            logger.info(
+                "Roster AI passed validation on attempt %d: %s",
+                attempt + 1,
+                analysis.recommended_option_id,
+            )
+
+            return analysis
+
+        if attempt == 0:
+
+            messages.append({"role": "assistant", "content": raw_response})
+
+            feedback = (
+                "Your previous analysis failed validation.\n\n"
+                "The following errors were detected:\n"
+                + "\n".join(f"- {error}" for error in errors)
+                + "\n\nCorrect the identified errors using "
+                "the authoritative Python roster data.\n\n"
+                f"Allowed strategy IDs: {sorted(allowed_ids)}\n"
+                "Your recommended_option_id must match "
+                "one of these IDs exactly.\n\n"
+                "If the issue is only an invalid strategy ID, "
+                "preserve your original strategic intention "
+                "when a corresponding valid ID exists.\n"
+                "If factual corrections justify a different "
+                "recommendation, you may reconsider it.\n\n"
+                "Regenerate the complete JSON response."
+            )
+
+            messages.append({"role": "user", "content": feedback})
+
+    return None
 
 
 def generate_trade_analysis(trade_result: dict) -> str:
