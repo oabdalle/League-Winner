@@ -1,5 +1,3 @@
-"""Shared Ollama transport and defaults for the backend AI workflows."""
-
 import os
 from collections.abc import Mapping, Sequence
 from functools import cache

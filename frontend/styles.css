@@ -62,54 +62,14 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] {
     visibility: visible !important;
     opacity: 1 !important;
 }
-div[data-testid="stTabs"] [role="tablist"] button,
-div[data-testid="stTabs"] [data-baseweb="tab-list"] button,
-div[data-testid="stTabs"] button[data-baseweb="tab"] {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    flex: 0 0 auto !important;
-    min-width: max-content !important;
-    min-height: 42px !important;
-    padding: 10px 18px !important;
-    margin: 0 !important;
-    color: #102d52 !important;
-    background: #e8f0fb !important;
-    border: 1px solid #b9cbe2 !important;
-    border-radius: 6px !important;
-    font-size: 14px !important;
-    font-weight: 750 !important;
-    line-height: 1.2 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,.12) !important;
+div[data-testid="stTabs"] [role="tablist"] [role="tab"] {
+    color: #ffffff !important;
 }
-div[data-testid="stTabs"] [role="tablist"] button *,
-div[data-testid="stTabs"] [data-baseweb="tab-list"] button *,
-div[data-testid="stTabs"] button[data-baseweb="tab"] * {
+div[data-testid="stTabs"] [role="tablist"] [role="tab"] * {
     color: inherit !important;
-    opacity: 1 !important;
-    visibility: visible !important;
 }
-div[data-testid="stTabs"] [role="tablist"] button:hover,
-div[data-testid="stTabs"] [data-baseweb="tab-list"] button:hover,
-div[data-testid="stTabs"] button[data-baseweb="tab"]:hover {
-    color: #071f43 !important;
-    background: #ffffff !important;
-    border-color: #ffffff !important;
-}
-div[data-testid="stTabs"] [role="tablist"] button[aria-selected="true"],
-div[data-testid="stTabs"] [data-baseweb="tab-list"] button[aria-selected="true"],
-div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {
-    color: #ffffff !important;
-    background: #2563a6 !important;
-    border: 1px solid #8db8e8 !important;
-    box-shadow: inset 0 -3px 0 #ffffff, 0 2px 5px rgba(0,0,0,.18) !important;
-}
-div[data-testid="stTabs"] [role="tablist"] button[aria-selected="true"] *,
-div[data-testid="stTabs"] [data-baseweb="tab-list"] button[aria-selected="true"] *,
-div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] * {
-    color: #ffffff !important;
+div[data-testid="stTabs"] [role="tablist"] [role="tab"]:is(:hover, [aria-selected="true"]) {
+    color: #ff6262 !important;
 }
 div[data-testid="stTabs"] [data-baseweb="tab-highlight"],
 div[data-testid="stTabs"] [data-baseweb="tab-border"] {
@@ -255,7 +215,8 @@ div[data-testid="stMetric"] {
     margin-top: 7px;
 }
 
-.lw-stat-card {
+.lw-stat-card,
+.st-key-roster-dashboard [data-testid="stMetric"] {
     min-height: 86px;
     box-sizing: border-box;
     padding: 12px 14px;
@@ -265,7 +226,8 @@ div[data-testid="stMetric"] {
     border-radius: 9px;
     box-shadow: 0 2px 7px rgba(15, 35, 65, .06);
 }
-.lw-stat-label {
+.lw-stat-label,
+.st-key-roster-dashboard [data-testid="stMetricLabel"] p {
     display: block;
     margin-bottom: 7px;
     color: #123f78 !important;
@@ -274,7 +236,8 @@ div[data-testid="stMetric"] {
     font-weight: 850;
     letter-spacing: .045em;
 }
-.lw-stat-value {
+.lw-stat-value,
+.st-key-roster-dashboard [data-testid="stMetricValue"] {
     display: block;
     color: #14243d !important;
     font-size: 1.45rem;
@@ -282,6 +245,33 @@ div[data-testid="stMetric"] {
     font-weight: 850;
 }
 div[data-testid="stMetricValue"] { color: #14243d; font-size: 1.45rem; font-weight: 800; }
+
+.st-key-roster-dashboard [data-testid="stVegaLiteChart"],
+.st-key-roster-dashboard [data-testid="stDataFrame"],
+.st-key-roster-dashboard [data-testid="stExpander"] details,
+.st-key-roster-dashboard [class*="st-key-roster-option-"] {
+    background: var(--lw-panel);
+    border: 1px solid var(--lw-border);
+    border-radius: 8px;
+}
+.st-key-roster-dashboard [data-testid="stVegaLiteChart"],
+.st-key-roster-dashboard [data-testid="stExpander"] details {
+    overflow: hidden;
+}
+.st-key-roster-dashboard [data-testid="stExpander"] summary {
+    background: #e8f0fb;
+    color: var(--lw-navy);
+}
+.st-key-roster-dashboard [data-testid="stExpander"] summary:hover {
+    background: #edf5fc;
+}
+.st-key-roster-dashboard [data-testid="stExpander"] details[open] summary {
+    border-bottom: 1px solid var(--lw-border);
+}
+.st-key-roster-dashboard [class*="st-key-roster-option-"] {
+    border-left: 4px solid var(--lw-blue);
+    box-shadow: 0 2px 7px rgba(15, 35, 65, .045);
+}
 
 [data-testid="stCheckbox"] label:has(input[type="checkbox"]:not(:checked)) > div:first-of-type,
 [data-testid="stCheckbox"] label:has(input[type="checkbox"]:not(:checked)) > span:first-of-type,

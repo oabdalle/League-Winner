@@ -1,6 +1,3 @@
-"""Deterministic strategy options for a calculated roster."""
-
-
 def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
     diagnostics = roster_context["roster_diagnostics"]
     classifications = roster_context["category_classifications"]

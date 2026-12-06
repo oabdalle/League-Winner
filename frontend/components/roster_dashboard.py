@@ -79,17 +79,32 @@ def render_category_rankings(result: dict):
 
     chart = (
         alt.Chart(rankings_df)
-        .mark_bar()
+        .mark_bar(cornerRadiusEnd=3)
         .encode(
-            x=alt.X("Z-Score:Q", title="Z-Score"),
+            x=alt.X("Z-Score:Q", title="Z-Score", axis=alt.Axis(tickCount=7)),
             y=alt.Y("Category:N", sort=rankings_df["Category"].tolist(), title=None),
+            color=alt.condition(
+                alt.datum["Z-Score"] < 0,
+                alt.value("#c51d3a"),
+                alt.value("#2563a6"),
+            ),
             tooltip=["Rank", "Category", "Z-Score", "Classification"],
+        )
+        .properties(padding={"left": 12, "right": 12, "top": 12, "bottom": 12})
+        .configure(background="#ffffff")
+        .configure_view(stroke=None)
+        .configure_axis(
+            labelColor="#17243a",
+            titleColor="#17243a",
+            gridColor="#e8f0fb",
+            domainColor="#cbd5e1",
+            tickColor="#cbd5e1",
         )
     )
 
-    st.altair_chart(chart, use_container_width=True)
+    st.altair_chart(chart, width="stretch", theme=None)
 
-    st.dataframe(rankings_df, hide_index=True, use_container_width=True)
+    st.dataframe(rankings_df, hide_index=True, width="stretch")
 
 
 def render_player_contributors(result: dict):
@@ -190,7 +205,7 @@ def render_roster_profile(result: dict):
 
     profile_df = profile_df.sort_values(by="Minutes/Game")
 
-    st.dataframe(profile_df, hide_index=True, use_container_width=True)
+    st.dataframe(profile_df, hide_index=True, width="stretch")
 
     st.caption(
         "Based on 2024–25 NBA statistics. "
@@ -218,7 +233,7 @@ def render_strategy_options(result: dict):
 
     for index, option in enumerate(options, start=1):
 
-        with st.container(border=True):
+        with st.container(border=True, key=f"roster-option-{option['id']}"):
             st.markdown(f"**Option {index}: {option['title']}**")
 
             st.write(option["action"])
@@ -237,25 +252,25 @@ def render_ai_analysis(result: dict):
 
 
 def display_roster_dashboard(result: dict):
+    with st.container(key="roster-dashboard"):
+        render_roster_stats(result)
 
-    render_roster_stats(result)
+        st.divider()
 
-    st.divider()
+        render_category_rankings(result)
 
-    render_category_rankings(result)
+        st.divider()
 
-    st.divider()
+        render_player_contributors(result)
 
-    render_player_contributors(result)
+        st.divider()
 
-    st.divider()
+        render_roster_profile(result)
 
-    render_roster_profile(result)
+        st.divider()
 
-    st.divider()
+        render_strategy_options(result)
 
-    render_strategy_options(result)
+        st.divider()
 
-    st.divider()
-
-    render_ai_analysis(result)
+        render_ai_analysis(result)

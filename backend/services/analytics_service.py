@@ -35,9 +35,12 @@ SHOOTING_CATEGORIES = {
 }
 
 _analytics_lock = Lock()
-# Older indexes stay available while a request still holds their dataset.
-_rank_cache: WeakKeyDictionary[PlayerDataset, dict[int, dict[str, int]]] = WeakKeyDictionary()
-_score_cache: WeakKeyDictionary[PlayerDataset, dict[int, dict[str, float]]] = WeakKeyDictionary()
+_rank_cache: WeakKeyDictionary[PlayerDataset, dict[int, dict[str, int]]] = (
+    WeakKeyDictionary()
+)
+_score_cache: WeakKeyDictionary[PlayerDataset, dict[int, dict[str, float]]] = (
+    WeakKeyDictionary()
+)
 
 
 def _rank_players(players: list[Player]) -> dict[int, dict[str, int]]:
@@ -189,7 +192,9 @@ def calculate_shooting_z_scores(
     return _score_shooting_categories(player, _shooting_baselines(all_players))
 
 
-def _shooting_baselines(all_players: list[Player]) -> dict[str, tuple[float, float, float]]:
+def _shooting_baselines(
+    all_players: list[Player],
+) -> dict[str, tuple[float, float, float]]:
     baselines = {}
     for category, (made_attribute, attempted_attribute) in SHOOTING_CATEGORIES.items():
 
