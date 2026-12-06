@@ -5,7 +5,6 @@ import json
 from typing import Literal
 from ollama import chat
 from backend.services import player_service, analytics_service, roster_service
-from backend.services.rag_service import analyze_trade_strategy
 from pydantic import BaseModel, Field, ValidationError
 
 logger = logging.getLogger("uvicorn.error")
@@ -17,7 +16,7 @@ Never invent player statistics."""
 
 TOTAL_PLAYERS = 569
 
-CATEGORY_LABELS = {
+_COUNTING_CATEGORY_LABELS = {
     "points": "Points",
     "rebounds": "Rebounds",
     "assists": "Assists",
@@ -25,6 +24,16 @@ CATEGORY_LABELS = {
     "blocks": "Blocks",
     "threes_made": "Three-Pointers",
     "turnovers": "Turnovers",
+}
+
+CATEGORY_LABELS = {
+    **_COUNTING_CATEGORY_LABELS,
+    "fg_pct": "FG%",
+    "ft_pct": "FT%",
+}
+
+ROSTER_CATEGORY_LABELS = {
+    **_COUNTING_CATEGORY_LABELS,
     "fg_percentage": "FG%",
     "ft_percentage": "FT%",
 }
@@ -436,7 +445,7 @@ def analyze_roster(player_ids: list[int]) -> dict:
     roster_context = roster_service.get_roster_analysis(player_ids)
 
     roster_context["strategy_plan"] = build_strategy_plan(
-        roster_context, CATEGORY_LABELS
+        roster_context, ROSTER_CATEGORY_LABELS
     )
 
     prompt = build_roster_prompt(roster_context)
@@ -596,7 +605,7 @@ def build_strategy_plan(roster_context: dict, labels: dict) -> dict:
 
 def build_roster_prompt(roster_context: dict) -> str:
 
-    labels = CATEGORY_LABELS
+    labels = ROSTER_CATEGORY_LABELS
 
     diagnostics = roster_context["roster_diagnostics"]
     classifications = roster_context["category_classifications"]
