@@ -1,10 +1,13 @@
-from backend.services import roster_service
+from backend.services import player_service, roster_service
+from backend.services.player_service import PlayerDataset
 
 
 def analyze_trade(
     roster_player_ids: list[int],
     outgoing_player_ids: list[int],
     incoming_player_ids: list[int],
+    *,
+    dataset: PlayerDataset | None = None,
 ) -> dict:
     """Compare the before and after rosters using Roster Composition scores."""
     if not roster_player_ids:
@@ -41,10 +44,13 @@ def analyze_trade(
     if not 12 <= len(updated_roster_ids) <= 15:
         raise ValueError("The updated roster must contain between 12 and 15 players.")
 
-    before_analysis = roster_service.get_roster_analysis(roster_player_ids)
-    after_analysis = roster_service.get_roster_analysis(updated_roster_ids)
-    before_scores = before_analysis["roster_scores"]
-    after_scores = after_analysis["roster_scores"]
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
+    before_scores = roster_service.get_roster_category_scores(
+        roster_player_ids, dataset=dataset
+    )
+    after_scores = roster_service.get_roster_category_scores(
+        updated_roster_ids, dataset=dataset
+    )
     category_changes = {
         category: after_scores[category] - before_score
         for category, before_score in before_scores.items()

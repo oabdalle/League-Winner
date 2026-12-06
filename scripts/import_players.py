@@ -1,4 +1,6 @@
 from pathlib import Path
+from stat import S_IMODE
+from tempfile import TemporaryDirectory
 from backend.models import Player
 import pandas as pd
 import json
@@ -67,5 +69,11 @@ if __name__ == "__main__":
         exist_ok=True,
     )
 
-    with OUTPUT_FILE.open("w", encoding="utf-8") as file:
-        json.dump(export_records, file, indent=2)
+    with TemporaryDirectory(dir=OUTPUT_FILE.parent) as staging_dir:
+        staged_file = Path(staging_dir) / OUTPUT_FILE.name
+        with staged_file.open("w", encoding="utf-8") as file:
+            json.dump(export_records, file, indent=2)
+
+        if OUTPUT_FILE.exists():
+            staged_file.chmod(S_IMODE(OUTPUT_FILE.stat().st_mode))
+        staged_file.replace(OUTPUT_FILE)

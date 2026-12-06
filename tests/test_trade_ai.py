@@ -8,10 +8,8 @@ def test_trade_analysis_summarizes_changes_without_ollama(monkeypatch):
     chat = Mock()
     monkeypatch.setattr(ai_service, "chat", chat)
 
-    monkeypatch.setattr(
-        ai_service.player_service,
-        "get_player_by_id",
-        lambda player_id: SimpleNamespace(name=f"Player {player_id}"),
+    dataset = SimpleNamespace(
+        get_player_by_id=lambda player_id: SimpleNamespace(name=f"Player {player_id}")
     )
 
     trade_result = {
@@ -20,7 +18,7 @@ def test_trade_analysis_summarizes_changes_without_ollama(monkeypatch):
         "changes": {"rebounds": 1.0, "blocks": -0.5, "assists": 0.01},
     }
 
-    result = ai_service.generate_trade_analysis(trade_result)
+    result = ai_service.generate_trade_analysis(trade_result, dataset=dataset)
 
     assert result == (
         "### Trade Overview\n"

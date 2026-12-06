@@ -12,7 +12,7 @@ client = TestClient(app)
 def test_trade_endpoint_one_for_one(monkeypatch):
     monkeypatch.setattr(
         "backend.main.generate_trade_analysis",
-        lambda result: "Mock trade analysis",
+        lambda result, *, dataset: "Mock trade analysis",
     )
 
     players = get_all_players()

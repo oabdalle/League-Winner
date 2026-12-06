@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.models import Player
-from backend.services import ai_service, roster_service
+from backend.services import ai_service, player_service, roster_service
 
 LABELS = {
     "points": "Points",
@@ -350,9 +350,8 @@ class TestRosterComposition:
         from backend.main import app
 
         players = [make_player(i, f"Player {i}") for i in range(1, 12)]
-        monkeypatch.setattr(
-            roster_service.player_service, "get_all_players", lambda: players
-        )
+        dataset = player_service.PlayerDataset(players)
+        monkeypatch.setattr(player_service, "get_player_dataset", lambda: dataset)
 
         with TestClient(app) as client:
             response = client.post(
@@ -371,9 +370,8 @@ class TestRosterComposition:
             )
             for i in range(1, 13)
         ]
-        monkeypatch.setattr(
-            roster_service.player_service, "get_all_players", lambda: players
-        )
+        dataset = player_service.PlayerDataset(players)
+        monkeypatch.setattr(player_service, "get_player_dataset", lambda: dataset)
         monkeypatch.setattr(
             ai_service, "generate_roster_ai", lambda _prompt, _ctx: None
         )

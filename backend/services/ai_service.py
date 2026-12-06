@@ -5,6 +5,7 @@ import json
 from typing import Literal
 from ollama import chat
 from backend.services import player_service, analytics_service, roster_service
+from backend.services.player_service import PlayerDataset
 from pydantic import BaseModel, Field, ValidationError
 
 logger = logging.getLogger("uvicorn.error")
@@ -192,20 +193,24 @@ def _category_evidence(
     )
 
 
-def analyze_player(player_id: int, other_player_id: int | None = None) -> str:
-    player_context = build_player_context(player_id)
-
-    if player_context == "Player not found.":
-        return player_context
-
-    category_ranks = analytics_service.get_player_category_ranks(player_id)
-    category_classifications = analytics_service.classify_player_categories(player_id)
-
-    if category_ranks is None or category_classifications is None:
+def analyze_player(
+    player_id: int,
+    other_player_id: int | None = None,
+    *,
+    dataset: PlayerDataset | None = None,
+) -> str:
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
+    main_player = dataset.get_player_by_id(player_id)
+    if main_player is None:
         return "Player not found."
 
-    main_player = player_service.get_player_by_id(player_id)
-    main_name = main_player.name if main_player is not None else f"Player {player_id}"
+    category_ranks = analytics_service.get_player_category_ranks(player_id, dataset=dataset)
+    if category_ranks is None:
+        return "Player not found."
+
+    category_classifications = analytics_service.classify_category_ranks(category_ranks)
+    player_context = main_player.model_dump_json()
+    main_name = main_player.name
     main_raw = _raw_category_values(main_player)
 
     formatted_ranks = _format_ranks(category_ranks)
@@ -231,20 +236,20 @@ def analyze_player(player_id: int, other_player_id: int | None = None) -> str:
         if other_player_id == player_id:
             return "A player cannot be compared with themselves."
 
-        other_player = player_service.get_player_by_id(other_player_id)
+        other_player = dataset.get_player_by_id(other_player_id)
 
         if other_player is None:
             return "Comparison player not found."
 
-        other_ranks = analytics_service.get_player_category_ranks(other_player_id)
-        other_classifications = analytics_service.classify_player_categories(
-            other_player_id
+        other_ranks = analytics_service.get_player_category_ranks(
+            other_player_id, dataset=dataset
         )
 
-        if other_ranks is None or other_classifications is None:
+        if other_ranks is None:
             return "Comparison player not found."
 
-        other_context = build_player_context(other_player_id)
+        other_classifications = analytics_service.classify_category_ranks(other_ranks)
+        other_context = other_player.model_dump_json()
         other_raw = _raw_category_values(other_player)
         formatted_other_ranks = _format_ranks(other_ranks)
         formatted_other_classifications = _format_classifications(other_classifications)
@@ -1153,7 +1158,9 @@ def generate_roster_ai(prompt: str, roster_context: dict) -> RosterAIResponse | 
     return None
 
 
-def generate_trade_analysis(trade_result: dict) -> str:
+def generate_trade_analysis(
+    trade_result: dict, *, dataset: PlayerDataset | None = None
+) -> str:
     """Summarize the category changes shown in the trade results table."""
     if not trade_result:
         raise ValueError("Trade results cannot be empty.")
@@ -1170,12 +1177,13 @@ def generate_trade_analysis(trade_result: dict) -> str:
         "turnovers": "Turnovers",
     }
 
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
     outgoing_players = [
-        player_service.get_player_by_id(player_id)
+        dataset.get_player_by_id(player_id)
         for player_id in trade_result["outgoing_player_ids"]
     ]
     incoming_players = [
-        player_service.get_player_by_id(player_id)
+        dataset.get_player_by_id(player_id)
         for player_id in trade_result["incoming_player_ids"]
     ]
     outgoing_names = ", ".join(

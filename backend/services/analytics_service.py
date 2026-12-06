@@ -1,6 +1,11 @@
-from backend.services import player_service
-from backend.models import Player
+from collections.abc import Iterable
 from statistics import mean, pstdev
+from threading import Lock
+from weakref import WeakKeyDictionary
+
+from backend.models import Player
+from backend.services import player_service
+from backend.services.player_service import PlayerDataset
 
 FANTASY_CATEGORIES = (
     "points",
@@ -29,69 +34,66 @@ SHOOTING_CATEGORIES = {
     "ft_percentage": ("ft_made", "ft_attempted"),
 }
 
+_analytics_lock = Lock()
+# Older indexes stay available while a request still holds their dataset.
+_rank_cache: WeakKeyDictionary[PlayerDataset, dict[int, dict[str, int]]] = WeakKeyDictionary()
+_score_cache: WeakKeyDictionary[PlayerDataset, dict[int, dict[str, float]]] = WeakKeyDictionary()
+
+
+def _rank_players(players: list[Player]) -> dict[int, dict[str, int]]:
+    ranks: dict[int, dict[str, int]] = {player.id: {} for player in players}
+
+    for category in FANTASY_CATEGORIES:
+        sorted_players = sorted(
+            players,
+            key=lambda player: getattr(player, category),
+            reverse=category != "turnovers",
+        )
+        rank = 0
+        previous_value = None
+
+        for position, player in enumerate(sorted_players, start=1):
+            current_value = getattr(player, category)
+            if current_value != previous_value:
+                rank = position
+
+            ranks[player.id].setdefault(category, rank)
+            previous_value = current_value
+
+    return ranks
+
 
 def get_category_rank(player_id: int, category: str) -> int | None:
     if category not in FANTASY_CATEGORIES:
         raise ValueError(f"Ineligible category: {category}")
 
-    player = player_service.get_player_by_id(player_id)
-
-    if player is None:
-        return None
-
-    all_players = player_service.get_all_players()
-
-    reverse = category != "turnovers"
-
-    sorted_players = sorted(
-        all_players,
-        key=lambda player: getattr(player, category),
-        reverse=reverse,
-    )
-
-    rank = 0
-    previous_value = None
-
-    for position, player in enumerate(sorted_players, start=1):
-        current_value = getattr(player, category)
-
-        if current_value != previous_value:
-            rank = position
-
-        if player.id == player_id:
-            return rank
-
-        previous_value = current_value
-
-    return None
+    ranks = get_player_category_ranks(player_id)
+    return ranks[category] if ranks is not None else None
 
 
-def get_player_category_ranks(player_id: int) -> dict[str, int] | None:
+def get_player_category_ranks(
+    player_id: int, *, dataset: PlayerDataset | None = None
+) -> dict[str, int] | None:
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
+    with _analytics_lock:
+        league_ranks = _rank_cache.get(dataset)
+        if league_ranks is None:
+            league_ranks = _rank_players(dataset.get_all_players())
+            _rank_cache[dataset] = league_ranks
 
-    player = player_service.get_player_by_id(player_id)
-
-    if player is None:
-        return None
-
-    ranks: dict[str, int] = {}
-
-    for category in FANTASY_CATEGORIES:
-        rank = get_category_rank(player_id, category)
-
-        if rank is None:
-            return None
-
-        ranks[category] = rank
-
-    return ranks
+    player_ranks = league_ranks.get(player_id)
+    return player_ranks.copy() if player_ranks is not None else None
 
 
 def classify_player_categories(player_id: int) -> dict[str, str] | None:
     ranks = get_player_category_ranks(player_id)
-
     if ranks is None:
         return None
 
+    return classify_category_ranks(ranks)
+
+
+def classify_category_ranks(ranks: dict[str, int]) -> dict[str, str]:
     classifications = {}
 
     for category, rank in ranks.items():
@@ -116,18 +118,26 @@ def classify_player_categories(player_id: int) -> dict[str, str] | None:
 def calculate_counting_category_z_scores(
     player: Player, all_players: list[Player]
 ) -> dict[str, float]:
-    scores = {}
+    return _score_counting_categories(player, _counting_baselines(all_players))
 
+
+def _counting_baselines(all_players: list[Player]) -> dict[str, tuple[float, float]]:
+    baselines = {}
     for category, attribute in COUNTING_CATEGORIES.items():
-
         values = [getattr(current_player, attribute) for current_player in all_players]
+        baselines[category] = mean(values), pstdev(values)
 
-        average = mean(values)
-        standard_deviation = pstdev(values)
+    return baselines
 
-        player_value = getattr(player, attribute)
 
-        z_score = calculate__player_z_score(player_value, average, standard_deviation)
+def _score_counting_categories(
+    player: Player, baselines: dict[str, tuple[float, float]]
+) -> dict[str, float]:
+    scores = {}
+    for category, attribute in COUNTING_CATEGORIES.items():
+        z_score = calculate__player_z_score(
+            getattr(player, attribute), *baselines[category]
+        )
 
         if category == "turnovers":
             z_score = -z_score
@@ -176,12 +186,12 @@ def calculate_efficiency_impact(
 def calculate_shooting_z_scores(
     player: Player, all_players: list[Player]
 ) -> dict[str, float]:
+    return _score_shooting_categories(player, _shooting_baselines(all_players))
 
-    z_scores = {}
 
-    for category, attributes in SHOOTING_CATEGORIES.items():
-
-        made_attribute, attempted_attribute = attributes
+def _shooting_baselines(all_players: list[Player]) -> dict[str, tuple[float, float, float]]:
+    baselines = {}
+    for category, (made_attribute, attempted_attribute) in SHOOTING_CATEGORIES.items():
 
         reference_percentage = calculate_reference_shooting_percentage(
             all_players, made_attribute, attempted_attribute
@@ -189,17 +199,28 @@ def calculate_shooting_z_scores(
 
         impacts = [
             calculate_efficiency_impact(
-                players, made_attribute, attempted_attribute, reference_percentage
+                player, made_attribute, attempted_attribute, reference_percentage
             )
-            for players in all_players
+            for player in all_players
         ]
+        baselines[category] = reference_percentage, mean(impacts), pstdev(impacts)
+
+    return baselines
+
+
+def _score_shooting_categories(
+    player: Player, baselines: dict[str, tuple[float, float, float]]
+) -> dict[str, float]:
+    z_scores = {}
+    for category, (made_attribute, attempted_attribute) in SHOOTING_CATEGORIES.items():
+        reference_percentage, average, standard_deviation = baselines[category]
 
         player_impact = calculate_efficiency_impact(
             player, made_attribute, attempted_attribute, reference_percentage
         )
 
         z_scores[category] = calculate__player_z_score(
-            player_impact, mean(impacts), pstdev(impacts)
+            player_impact, average, standard_deviation
         )
 
     return z_scores
@@ -213,3 +234,34 @@ def calculate_player_category_z_scores(
     shooting_stats_scores = calculate_shooting_z_scores(player, all_players)
 
     return {**counting_stats_scores, **shooting_stats_scores}
+
+
+def _score_players(players: list[Player]) -> dict[int, dict[str, float]]:
+    if not players:
+        return {}
+
+    counting_baselines = _counting_baselines(players)
+    shooting_baselines = _shooting_baselines(players)
+    scores: dict[int, dict[str, float]] = {}
+    for player in players:
+        scores.setdefault(
+            player.id,
+            {
+                **_score_counting_categories(player, counting_baselines),
+                **_score_shooting_categories(player, shooting_baselines),
+            },
+        )
+
+    return scores
+
+
+def get_dataset_player_scores(
+    player_ids: Iterable[int], *, dataset: PlayerDataset
+) -> dict[int, dict[str, float]]:
+    with _analytics_lock:
+        league_scores = _score_cache.get(dataset)
+        if league_scores is None:
+            league_scores = _score_players(dataset.get_all_players())
+            _score_cache[dataset] = league_scores
+
+    return {player_id: league_scores[player_id].copy() for player_id in player_ids}

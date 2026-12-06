@@ -1,5 +1,4 @@
 import pytest
-from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -11,27 +10,13 @@ client = TestClient(app)
 
 @pytest.fixture
 def sample_players(monkeypatch):
+    template = player_service.get_all_players()[0]
     players = [
-        SimpleNamespace(id=1, points=30, turnovers=4),
-        SimpleNamespace(id=2, points=20, turnovers=2),
-        SimpleNamespace(id=3, points=20, turnovers=1),
-        SimpleNamespace(id=4, points=10, turnovers=3),
+        template.model_copy(update={"id": player_id, "points": points, "turnovers": turnovers})
+        for player_id, points, turnovers in ((1, 30, 4), (2, 20, 2), (3, 20, 1), (4, 10, 3))
     ]
-
-    monkeypatch.setattr(
-        player_service,
-        "get_all_players",
-        lambda: players,
-    )
-
-    monkeypatch.setattr(
-        player_service,
-        "get_player_by_id",
-        lambda player_id: next(
-            (player for player in players if player.id == player_id),
-            None,
-        ),
-    )
+    dataset = player_service.PlayerDataset(players)
+    monkeypatch.setattr(player_service, "get_player_dataset", lambda: dataset)
 
     return players
 

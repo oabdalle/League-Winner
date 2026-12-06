@@ -1,16 +1,20 @@
 from backend.services import player_service, analytics_service
 from backend.models import Player
+from backend.services.player_service import PlayerDataset
 
 
 class UnknownRosterPlayerError(ValueError):
     """A roster contains an ID outside the player dataset."""
 
 
-def get_rostered_players(player_ids: list[int]) -> list[Player]:
+def get_rostered_players(
+    player_ids: list[int], *, dataset: PlayerDataset | None = None
+) -> list[Player]:
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
     rostered_players = []
 
     for player_id in player_ids:
-        player = player_service.get_player_by_id(player_id)
+        player = dataset.get_player_by_id(player_id)
 
         if player is None:
             raise UnknownRosterPlayerError(f"Player not found: {player_id}")
@@ -21,8 +25,10 @@ def get_rostered_players(player_ids: list[int]) -> list[Player]:
 
 
 def calculate_roster_stats(player_ids: list[int]) -> dict[str, float | None]:
-    rostered_players = get_rostered_players(player_ids)
+    return _calculate_roster_stats(get_rostered_players(player_ids))
 
+
+def _calculate_roster_stats(rostered_players: list[Player]) -> dict[str, float | None]:
     points = 0
     rebounds = 0
     assists = 0
@@ -126,12 +132,18 @@ def get_relative_roster_strengths(
 def get_roster_category_contributors(
     player_scores: dict[int, dict[str, float]],
 ) -> dict[str, list[dict]]:
+    players = get_rostered_players(list(player_scores))
+    return _get_roster_category_contributors(player_scores, players)
 
+
+def _get_roster_category_contributors(
+    player_scores: dict[int, dict[str, float]], players: list[Player]
+) -> dict[str, list[dict]]:
     contributions = {}
+    players_by_id = {player.id: player for player in players}
 
     for player_id, scores in player_scores.items():
-
-        player = player_service.get_player_by_id(player_id)
+        player = players_by_id[player_id]
 
         for category, score in scores.items():
             if category not in contributions:
@@ -153,19 +165,21 @@ def get_roster_category_contributors(
     return contributions
 
 
-def get_roster_player_scores(player_ids: list[int]) -> dict[int, dict[str, float]]:
+def get_roster_player_scores(
+    player_ids: list[int], *, dataset: PlayerDataset | None = None
+) -> dict[int, dict[str, float]]:
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
+    players = get_rostered_players(player_ids, dataset=dataset)
+    return analytics_service.get_dataset_player_scores(
+        (player.id for player in players), dataset=dataset
+    )
 
-    rostered_players = get_rostered_players(player_ids)
-    all_players = player_service.get_all_players()
 
-    player_scores = {}
-
-    for player in rostered_players:
-        player_scores[player.id] = analytics_service.calculate_player_category_z_scores(
-            player, all_players
-        )
-
-    return player_scores
+def get_roster_category_scores(
+    player_ids: list[int], *, dataset: PlayerDataset | None = None
+) -> dict[str, float]:
+    player_scores = get_roster_player_scores(player_ids, dataset=dataset)
+    return calculate_roster_balance(player_scores)
 
 
 def get_roster_diagnostics(
@@ -245,10 +259,12 @@ def get_roster_profile(players: list[Player]) -> dict:
 
 
 def get_roster_analysis(player_ids: list[int]) -> dict:
+    dataset = player_service.get_player_dataset()
+    rostered_players = get_rostered_players(player_ids, dataset=dataset)
 
-    player_scores = get_roster_player_scores(player_ids)
+    player_scores = analytics_service.get_dataset_player_scores(player_ids, dataset=dataset)
 
-    roster_stats = calculate_roster_stats(player_ids)
+    roster_stats = _calculate_roster_stats(rostered_players)
 
     roster_scores = calculate_roster_balance(player_scores)
 
@@ -256,7 +272,7 @@ def get_roster_analysis(player_ids: list[int]) -> dict:
 
     relative_categories = get_relative_roster_strengths(roster_scores)
 
-    contributors = get_roster_category_contributors(player_scores)
+    contributors = _get_roster_category_contributors(player_scores, rostered_players)
 
     roster_diagnostics = get_roster_diagnostics(contributors, relative_categories)
 
@@ -266,5 +282,5 @@ def get_roster_analysis(player_ids: list[int]) -> dict:
         "category_classifications": classifications,
         "relative_categories": relative_categories,
         "roster_diagnostics": roster_diagnostics,
-        "roster_profile": get_roster_profile(get_rostered_players(player_ids)),
+        "roster_profile": get_roster_profile(rostered_players),
     }

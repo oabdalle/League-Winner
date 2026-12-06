@@ -11,6 +11,7 @@ from backend.services.rag_service import answer_strategy_question
 from backend.services.player_service import (
     get_all_players,
     get_player_by_id,
+    get_player_dataset,
 )
 from backend.services.ai_service import (
     generate_response,
@@ -81,7 +82,8 @@ def ask_strategy(request: StrategyQuestion):
 
 @app.get("/player/{player_id}/analysis", response_model=dict)
 def get_player_analysis(player_id: int, other_player_id: int | None = None):
-    ranks = get_player_category_ranks(player_id)
+    dataset = get_player_dataset()
+    ranks = get_player_category_ranks(player_id, dataset=dataset)
 
     if ranks is None:
         raise HTTPException(status_code=404, detail="Player not found")
@@ -93,13 +95,13 @@ def get_player_analysis(player_id: int, other_player_id: int | None = None):
                 detail="Cannot compare a player with themselves",
             )
 
-        if get_player_by_id(other_player_id) is None:
+        if dataset.get_player_by_id(other_player_id) is None:
             raise HTTPException(
                 status_code=404,
                 detail="Comparison player not found",
             )
 
-    message = analyze_player(player_id, other_player_id)
+    message = analyze_player(player_id, other_player_id, dataset=dataset)
 
     result = {
         "player_id": player_id,
@@ -132,13 +134,15 @@ def analyze_roster_endpoint(request: RosterRequest):
 @app.post("/trade/analyze")
 def analyze_trade_endpoint(request: TradeRequest):
     try:
+        dataset = get_player_dataset()
         result = calculate_trade(
             roster_player_ids=request.roster_player_ids,
             outgoing_player_ids=request.outgoing_player_ids,
             incoming_player_ids=request.incoming_player_ids,
+            dataset=dataset,
         )
 
-        ai_analysis = generate_trade_analysis(result)
+        ai_analysis = generate_trade_analysis(result, dataset=dataset)
 
         return {
             "analysis": result,
