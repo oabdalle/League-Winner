@@ -1,11 +1,9 @@
-import ollama
+from backend.services import ollama_client
 
 
 def test_strategy_embedding(requires_ollama):
-    response = ollama.embed(
-        model="embeddinggemma",
-        input="Punting assists means deprioritizing assists in fantasy basketball.",
+    embedding = ollama_client.embed(
+        "Punting assists means deprioritizing assists in fantasy basketball."
     )
 
-    assert len(response["embeddings"]) == 1
-    assert response["embeddings"][0]
+    assert embedding

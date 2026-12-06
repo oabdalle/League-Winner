@@ -1,15 +1,19 @@
 import re
+from collections.abc import Mapping, Sequence
 
+from backend.services import ollama_client
 from backend.services.retrieval_service import retrieve_strategy
-from ollama import chat
 
 
-MODEL_NAME = "llama3.2:3b"
 TOP_K = 5
 
 UNSUPPORTED_ANSWER = (
     "I can't answer that question using the information available "
     "in my fantasy basketball strategy documents."
+)
+UNSUPPORTED_TRADE_ANSWER = (
+    "I couldn't find enough relevant strategy information "
+    "to provide additional strategic context for this trade."
 )
 
 SYSTEM_PROMPT = """
@@ -198,22 +202,7 @@ def check_context_relevance(question: str, context: str) -> bool:
     Do not provide an explanation.
     """
 
-    response = chat(
-        model=MODEL_NAME,
-        messages=[
-            {
-                "role": "user",
-                "content": relevance_prompt,
-            }
-        ],
-        options={"temperature": 0},
-    )
-
-    decision = response.message.content.strip().upper()
-
-    return decision.split()[0] == "YES" if decision else False
-
-
+    return _is_relevant(relevance_prompt)
 
 def answer_strategy_question(question: str, retriever=None) -> dict:
     """
@@ -238,34 +227,12 @@ def answer_strategy_question(question: str, retriever=None) -> dict:
     retrieved_chunks = retriever(question, top_k=TOP_K)
 
     if not retrieved_chunks:
-        return {
-            "answer": UNSUPPORTED_ANSWER,
-            "sources": [],
-            "has_context": False,
-        }
+        return _strategy_response(UNSUPPORTED_ANSWER)
 
     context = format_retrieved_context(retrieved_chunks)
 
-    is_relevant = check_context_relevance(question, context)
-
-    if not is_relevant:
-        return {
-            "answer": UNSUPPORTED_ANSWER,
-            "sources": [],
-            "has_context": False,
-        }
-
-    sources = []
-
-    for chunk in retrieved_chunks:
-        sources.append(
-            {
-                "chunk_id": chunk["chunk_id"],
-                "source": chunk["source"],
-                "title": chunk["title"],
-                "content": chunk["content"],
-            }
-        )
+    if not check_context_relevance(question, context):
+        return _strategy_response(UNSUPPORTED_ANSWER)
 
     user_prompt = f"""
     Answer the user's fantasy basketball strategy question using
@@ -293,22 +260,7 @@ def answer_strategy_question(question: str, retriever=None) -> dict:
     - Keep the response clear, concise, and actionable.
     """
 
-    response = chat(
-        model=MODEL_NAME,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-        options={"temperature": 0},
-    )
-
-    answer = response.message.content.strip()
-
-    return {
-        "answer": answer,
-        "sources": sources,
-        "has_context": True,
-    }
+    return _answer_with_sources(user_prompt, retrieved_chunks)
 
 
 def format_retrieved_context(retrieved_chunks: list[dict]) -> str:
@@ -386,14 +338,7 @@ def analyze_trade_strategy(trade_result: dict) -> dict:
     )
 
     if not retrieved_chunks:
-        return {
-            "answer": (
-                "I couldn't find enough relevant strategy information "
-                "to provide additional strategic context for this trade."
-            ),
-            "sources": [],
-            "has_context": False,
-        }
+        return _strategy_response(UNSUPPORTED_TRADE_ANSWER)
 
     context = format_retrieved_context(retrieved_chunks)
 
@@ -419,37 +364,8 @@ def analyze_trade_strategy(trade_result: dict) -> dict:
     Return exactly one word: YES or NO.
     """
 
-    relevance_response = chat(
-        model=MODEL_NAME,
-        messages=[
-            {"role": "user", "content": relevance_prompt}
-        ],
-        options={"temperature": 0},
-    )
-
-    decision = relevance_response.message.content.strip().upper()
-
-    is_relevant = decision.split()[0] == "YES" if decision else False
-
-    if not is_relevant:
-        return {
-            "answer": (
-                "I couldn't find enough relevant strategy information "
-                "to provide additional strategic context for this trade."
-            ),
-            "sources": [],
-            "has_context": False,
-        }
-
-    sources = [
-        {
-            "chunk_id": chunk["chunk_id"],
-            "source": chunk["source"],
-            "title": chunk["title"],
-            "content": chunk["content"],
-        }
-        for chunk in retrieved_chunks
-    ]
+    if not _is_relevant(relevance_prompt):
+        return _strategy_response(UNSUPPORTED_TRADE_ANSWER)
 
     trade_prompt = f"""
     Evaluate the strategic implications of this fantasy basketball trade.
@@ -498,17 +414,44 @@ def analyze_trade_strategy(trade_result: dict) -> dict:
     Keep the response concise and evidence-based.
     """
 
-    response = chat(
-        model=MODEL_NAME,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": trade_prompt},
-        ],
-        options={"temperature": 0},
-    )
+    return _answer_with_sources(trade_prompt, retrieved_chunks)
 
+
+def _chat_text(messages: Sequence[Mapping[str, str]]) -> str:
+    text = ollama_client.chat(messages=messages)
+    if text is None:
+        raise RuntimeError("Ollama returned no text for strategy analysis.")
+
+    return text.strip()
+
+
+def _is_relevant(prompt: str) -> bool:
+    decision = _chat_text([{"role": "user", "content": prompt}]).upper()
+    return bool(decision) and decision.split()[0] == "YES"
+
+
+def _answer_with_sources(prompt: str, chunks: Sequence[dict]) -> dict:
+    sources = [
+        {
+            "chunk_id": chunk["chunk_id"],
+            "source": chunk["source"],
+            "title": chunk["title"],
+            "content": chunk["content"],
+        }
+        for chunk in chunks
+    ]
+    answer = _chat_text(
+        [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ]
+    )
+    return _strategy_response(answer, sources)
+
+
+def _strategy_response(answer: str, sources: list[dict] | None = None) -> dict:
     return {
-        "answer": response.message.content.strip(),
-        "sources": sources,
-        "has_context": True,
+        "answer": answer,
+        "sources": sources if sources is not None else [],
+        "has_context": bool(sources),
     }

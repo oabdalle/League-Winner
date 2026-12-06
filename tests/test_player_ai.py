@@ -10,6 +10,7 @@ from backend.services import (
     ai_service,
     player_service,
     analytics_service,
+    ollama_client,
 )
 
 
@@ -40,7 +41,7 @@ def mock_chat(monkeypatch):
         )
     )
 
-    monkeypatch.setattr(ai_service, "chat", mock)
+    monkeypatch.setattr(ollama_client.Client, "chat", mock)
 
     return mock
 

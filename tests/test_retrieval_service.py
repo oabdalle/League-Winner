@@ -1,13 +1,14 @@
 
 import pytest
 
+from types import SimpleNamespace
 from unittest.mock import Mock
 
-from backend.services import retrieval_service
+from backend.services import ollama_client, retrieval_service
 
 
 @pytest.fixture
-def mock_dependencies(monkeypatch):
+def mock_dependencies(monkeypatch, tmp_path):
     collection = Mock()
     collection.count.return_value = 5
 
@@ -70,11 +71,10 @@ def mock_dependencies(monkeypatch):
     mock_client = Mock(return_value=client)
 
     mock_embed = Mock(
-        return_value={
-            "embeddings": [[0.1, 0.2, 0.3]]
-        }
+        return_value=SimpleNamespace(embeddings=[[0.1, 0.2, 0.3]])
     )
 
+    monkeypatch.setattr(retrieval_service, "CHROMA_DIR", tmp_path)
     monkeypatch.setattr(
         retrieval_service.chromadb,
         "PersistentClient",
@@ -82,12 +82,13 @@ def mock_dependencies(monkeypatch):
     )
 
     monkeypatch.setattr(
-        retrieval_service.ollama,
+        ollama_client.Client,
         "embed",
         mock_embed,
     )
 
-    return collection, mock_embed, mock_client
+    yield collection, mock_embed, mock_client
+    retrieval_service._get_chroma_client.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -242,9 +243,22 @@ def test_embedding_generation(mock_dependencies):
     retrieval_service.retrieve_strategy(question)
 
     mock_embed.assert_called_once_with(
-        model=retrieval_service.EMBEDDING_MODEL,
+        model=ollama_client.EMBEDDING_MODEL,
         input=question,
     )
+
+
+def test_retrieval_reuses_client_and_resolves_current_collection(mock_dependencies):
+    _, _, mock_client = mock_dependencies
+
+    retrieval_service.retrieve_strategy("How should I draft?")
+    replacement = Mock()
+    replacement.count.return_value = 0
+    mock_client.return_value.get_collection.return_value = replacement
+
+    assert retrieval_service.retrieve_strategy("How should I draft?") == []
+    mock_client.assert_called_once_with(path=str(retrieval_service.CHROMA_DIR))
+    assert mock_client.return_value.get_collection.call_count == 2
 
 
 def test_semantic_query_parameters(mock_dependencies):

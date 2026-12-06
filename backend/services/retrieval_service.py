@@ -1,13 +1,14 @@
-from pathlib import Path
 import re
+from functools import cache
+from pathlib import Path
 
 import chromadb
-import ollama
+
+from backend.services import ollama_client
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 CHROMA_DIR = BASE_DIR / "data" / "chroma_db"
 
-EMBEDDING_MODEL = "embeddinggemma"
 COLLECTION_NAME = "fantasy_strategy"
 
 
@@ -76,6 +77,15 @@ def is_answer_chunk(chunk: dict) -> bool:
     return True
 
 
+@cache
+def _get_chroma_client(path: Path) -> chromadb.ClientAPI:
+    return chromadb.PersistentClient(path=str(path))
+
+
+def get_strategy_collection() -> chromadb.Collection:
+    return _get_chroma_client(CHROMA_DIR).get_collection(name=COLLECTION_NAME)
+
+
 def retrieve_strategy(question: str, top_k: int = 3) -> list[dict]:
 
     if not question or not question.strip():
@@ -84,17 +94,14 @@ def retrieve_strategy(question: str, top_k: int = 3) -> list[dict]:
     if top_k < 1:
         raise ValueError("top_k must be at least 1.")
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-    collection = client.get_collection(name=COLLECTION_NAME)
+    collection = get_strategy_collection()
 
     collection_count = collection.count()
 
     if collection_count == 0:
         return []
 
-    response = ollama.embed(model=EMBEDDING_MODEL, input=question)
-
-    query_embedding = response["embeddings"][0]
+    query_embedding = ollama_client.embed(question)
 
     candidate_count = min(max(top_k * 5, 15), collection_count)
 

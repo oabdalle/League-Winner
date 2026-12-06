@@ -3,8 +3,7 @@ import logging
 import json
 
 from typing import Literal
-from ollama import chat
-from backend.services import player_service, analytics_service, roster_service
+from backend.services import analytics_service, ollama_client, player_service, roster_service
 from backend.services.player_service import PlayerDataset
 from backend.services.roster_strategy import build_strategy_plan
 from pydantic import BaseModel, Field, ValidationError
@@ -42,8 +41,7 @@ ROSTER_CATEGORY_LABELS = {
 
 
 def generate_response(prompt: str) -> str | None:
-    response = chat(
-        model="llama3.2:3b",
+    return ollama_client.chat(
         messages=[
             {
                 "role": "system",
@@ -54,9 +52,8 @@ def generate_response(prompt: str) -> str | None:
                 "content": prompt,
             },
         ],
-        options={"temperature": 0, "seed": 42},
+        seed=42,
     )
-    return response.message.content
 
 
 def build_player_context(player_id: int) -> str:
@@ -895,14 +892,13 @@ def review_roster_ai_response(
     {analysis.model_dump_json(indent=2)}
     """
 
-    response = chat(
-        model="llama3.2:3b",
+    raw_review = ollama_client.chat(
         messages=[{"role": "user", "content": review_prompt}],
-        format=RosterAIReview.model_json_schema(),
-        options={"temperature": 0, "seed": 42},
+        response_schema=RosterAIReview.model_json_schema(),
+        seed=42,
     )
 
-    review = RosterAIReview.model_validate_json(response.message.content)
+    review = RosterAIReview.model_validate_json(raw_review)
 
     narrative_fields = (
         analysis.roster_identity,
@@ -931,14 +927,11 @@ def generate_roster_ai(prompt: str, roster_context: dict) -> RosterAIResponse | 
 
     for attempt in range(2):
 
-        response = chat(
-            model="llama3.2:3b",
+        raw_response = ollama_client.chat(
             messages=messages,
-            format=RosterAIResponse.model_json_schema(),
-            options={"temperature": 0, "seed": 42},
+            response_schema=RosterAIResponse.model_json_schema(),
+            seed=42,
         )
-
-        raw_response = response.message.content
 
         try:
             analysis = RosterAIResponse.model_validate_json(raw_response)

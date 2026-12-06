@@ -5,7 +5,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.models import Player
-from backend.services import ai_service, player_service, roster_service, roster_strategy
+from backend.services import (
+    ai_service,
+    ollama_client,
+    player_service,
+    roster_service,
+    roster_strategy,
+)
 
 LABELS = {
     "points": "Points",
@@ -462,7 +468,7 @@ class TestRosterComposition:
         responses = iter([bad.model_dump_json(), good.model_dump_json()])
         calls = []
 
-        def fake_chat(**kwargs):
+        def fake_chat(_client, **kwargs):
             # Copy the messages: the retry function mutates its messages list.
             calls.append(
                 {
@@ -472,7 +478,7 @@ class TestRosterComposition:
             )
             return SimpleNamespace(message=SimpleNamespace(content=next(responses)))
 
-        monkeypatch.setattr(ai_service, "chat", fake_chat)
+        monkeypatch.setattr(ollama_client.Client, "chat", fake_chat)
 
         reviewer = Mock(return_value=ai_service.RosterAIReview(issues=[]))
         monkeypatch.setattr(ai_service, "review_roster_ai_response", reviewer)
@@ -519,7 +525,7 @@ class TestRosterComposition:
         responses = iter([invalid.model_dump_json(), corrected.model_dump_json()])
         calls = []
 
-        def fake_chat(**kwargs):
+        def fake_chat(_client, **kwargs):
             calls.append(
                 {
                     **kwargs,
@@ -528,7 +534,7 @@ class TestRosterComposition:
             )
             return SimpleNamespace(message=SimpleNamespace(content=next(responses)))
 
-        monkeypatch.setattr(ai_service, "chat", fake_chat)
+        monkeypatch.setattr(ollama_client.Client, "chat", fake_chat)
 
         reviewer = Mock(return_value=ai_service.RosterAIReview(issues=[]))
         monkeypatch.setattr(ai_service, "review_roster_ai_response", reviewer)
@@ -558,13 +564,13 @@ class TestRosterComposition:
         )
         calls = []
 
-        def fake_chat(**kwargs):
+        def fake_chat(_client, **kwargs):
             calls.append(kwargs)
             return SimpleNamespace(
                 message=SimpleNamespace(content=invalid.model_dump_json())
             )
 
-        monkeypatch.setattr(ai_service, "chat", fake_chat)
+        monkeypatch.setattr(ollama_client.Client, "chat", fake_chat)
 
         reviewer = Mock(return_value=ai_service.RosterAIReview(issues=[]))
         monkeypatch.setattr(ai_service, "review_roster_ai_response", reviewer)

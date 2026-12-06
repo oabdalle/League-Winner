@@ -49,7 +49,7 @@ class TestRAGAPI(unittest.TestCase):
         )
 
         with patch(
-            "backend.services.rag_service.chat",
+            "backend.services.ollama_client.Client.chat",
             side_effect=[
                 mock_relevance_response,
                 mock_answer_response,

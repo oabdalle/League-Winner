@@ -45,7 +45,7 @@ def mock_ollama_response(content):
 
 class TestRAGService(unittest.TestCase):
 
-    @patch("backend.services.rag_service.chat")
+    @patch("backend.services.ollama_client.Client.chat")
     def test_generates_answer_with_sources(self, mock_chat):
 
         mock_chat.side_effect = [
@@ -77,7 +77,7 @@ class TestRAGService(unittest.TestCase):
 
         self.assertEqual(mock_chat.call_count, 2)
 
-    @patch("backend.services.rag_service.chat")
+    @patch("backend.services.ollama_client.Client.chat")
     def test_returns_fallback_when_no_documents(self, mock_chat):
 
         result = answer_strategy_question(
@@ -101,7 +101,7 @@ class TestRAGService(unittest.TestCase):
             )
 
     @patch("backend.services.rag_service.retrieve_strategy")
-    @patch("backend.services.rag_service.chat")
+    @patch("backend.services.ollama_client.Client.chat")
     def test_uses_default_retriever(
         self,
         mock_chat,
@@ -131,7 +131,7 @@ class TestRAGService(unittest.TestCase):
             "A balanced roster competes across multiple categories.",
         )
 
-    @patch("backend.services.rag_service.chat")
+    @patch("backend.services.ollama_client.Client.chat")
     def test_retrieved_context_is_sent_to_ollama(self, mock_chat):
 
         mock_chat.side_effect = [
@@ -162,7 +162,7 @@ class TestRAGService(unittest.TestCase):
         self.assertIn("Punting assists", answer_prompt)
         self.assertIn("Punt Assists (AST)", answer_prompt)
 
-    @patch("backend.services.rag_service.chat")
+    @patch("backend.services.ollama_client.Client.chat")
     def test_rejects_irrelevant_context(self, mock_chat):
 
         mock_chat.return_value = mock_ollama_response("NO")
