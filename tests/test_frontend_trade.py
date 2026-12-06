@@ -6,14 +6,14 @@ from streamlit.testing.v1 import AppTest
 
 def test_trade_results_follow_submitted_players(monkeypatch):
     frontend = Path(__file__).resolve().parents[1] / "frontend"
-    monkeypatch.syspath_prepend(str(frontend))
 
     players = Mock()
     players.json.return_value = [
         {"id": player_id, "name": f"Player {player_id}", "team": "TEST"}
         for player_id in range(1, 15)
     ]
-    monkeypatch.setattr("requests.get", Mock(return_value=players))
+    load_players = Mock(return_value=players)
+    monkeypatch.setattr("requests.get", load_players)
 
     category_scores = dict.fromkeys(
         (
@@ -45,6 +45,15 @@ def test_trade_results_follow_submitted_players(monkeypatch):
 
     monkeypatch.setattr("requests.post", analyze_trade)
     app = AppTest.from_file(str(frontend / "app.py")).run()
+    assert not app.exception
+    assert [tab.label for tab in app.tabs] == [
+        "Player Overview",
+        "Roster Composition",
+        "Ask LeagueWinner",
+        "Trade Analyzer",
+    ]
+    load_players.assert_called_once_with("http://127.0.0.1:8000/players", timeout=10)
+
     app.multiselect(key="trade_roster").set_value(
         [f"Player {player_id} (TEST)" for player_id in range(1, 13)]
     ).run()
