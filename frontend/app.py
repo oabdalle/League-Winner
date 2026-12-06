@@ -521,8 +521,8 @@ with trade_tab:
             )
 
             st.caption(
-                "Category scores are summed player Z-scores. "
-                "Positive changes indicate improvement, including in turnovers."
+                "Category scores use the same scoring as Roster Composition. "
+                "Positive changes indicate improvement, including for turnovers."
             )
 
             if "trade_ai_analysis" in st.session_state:
