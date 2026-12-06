@@ -40,7 +40,7 @@ ROSTER_CATEGORY_LABELS = {
 }
 
 
-def generate_response(prompt: str) -> str:
+def generate_response(prompt: str) -> str | None:
     response = chat(
         model="llama3.2:3b",
         messages=[
@@ -198,7 +198,7 @@ def analyze_player(
     other_player_id: int | None = None,
     *,
     dataset: PlayerDataset | None = None,
-) -> str:
+) -> str | None:
     dataset = dataset if dataset is not None else player_service.get_player_dataset()
     main_player = dataset.get_player_by_id(player_id)
     if main_player is None:

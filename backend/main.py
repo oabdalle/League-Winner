@@ -7,6 +7,15 @@ from backend.models import (
     StrategyQuestion,
     TradeRequest,
 )
+from backend.response_models import (
+    ChatResponse,
+    HomeResponse,
+    PlayerAnalysisResponse,
+    PlayerRanksResponse,
+    RosterAnalysisResponse,
+    StrategyAnswerResponse,
+    TradeAnalysisResponse,
+)
 from backend.services.rag_service import answer_strategy_question
 from backend.services.player_service import (
     get_all_players,
@@ -23,8 +32,6 @@ from backend.services.analytics_service import get_player_category_ranks
 from backend.services.roster_service import UnknownRosterPlayerError
 from backend.services.trade_service import analyze_trade as calculate_trade
 
-import json
-
 app = FastAPI(
     title="LeagueWinner API",
     description="AI fantasy basketball analysis",
@@ -32,7 +39,7 @@ app = FastAPI(
 )
 
 
-@app.get("/")
+@app.get("/", response_model=HomeResponse)
 def home():
     return {
         "message": "Welcome to LeagueWinner API",
@@ -55,14 +62,14 @@ def get_player(player_id: int):
     return player
 
 
-@app.post("/ai/chat", response_model=dict)
+@app.post("/ai/chat", response_model=ChatResponse)
 def ai_chat(load: ChatRequest):
     prompt = load.prompt
     response = generate_response(prompt)
     return {"response": response}
 
 
-@app.post("/strategy/ask", response_model=dict)
+@app.post("/strategy/ask", response_model=StrategyAnswerResponse)
 def ask_strategy(request: StrategyQuestion):
     try:
         return answer_strategy_question(request.question)
@@ -80,7 +87,7 @@ def ask_strategy(request: StrategyQuestion):
         )
 
 
-@app.get("/player/{player_id}/analysis", response_model=dict)
+@app.get("/player/{player_id}/analysis", response_model=PlayerAnalysisResponse)
 def get_player_analysis(player_id: int, other_player_id: int | None = None):
     dataset = get_player_dataset()
     ranks = get_player_category_ranks(player_id, dataset=dataset)
@@ -113,7 +120,7 @@ def get_player_analysis(player_id: int, other_player_id: int | None = None):
     return result
 
 
-@app.get("/player/{player_id}/ranks")
+@app.get("/player/{player_id}/ranks", response_model=PlayerRanksResponse)
 def get_player_ranks(player_id: int):
     ranks = get_player_category_ranks(player_id)
 
@@ -123,7 +130,7 @@ def get_player_ranks(player_id: int):
     return {"player_id": player_id, "category_ranks": ranks}
 
 
-@app.post("/roster/analyze")
+@app.post("/roster/analyze", response_model=RosterAnalysisResponse)
 def analyze_roster_endpoint(request: RosterRequest):
     try:
         return analyze_roster(request.player_ids)
@@ -131,7 +138,7 @@ def analyze_roster_endpoint(request: RosterRequest):
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-@app.post("/trade/analyze")
+@app.post("/trade/analyze", response_model=TradeAnalysisResponse)
 def analyze_trade_endpoint(request: TradeRequest):
     try:
         dataset = get_player_dataset()

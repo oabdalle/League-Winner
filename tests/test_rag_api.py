@@ -75,15 +75,9 @@ class TestRAGAPI(unittest.TestCase):
 
         data = response.json()
 
-        self.assertIn("answer", data)
-        self.assertIn("sources", data)
-        self.assertTrue(data["has_context"])
-        self.assertEqual(data["answer"], expected_answer)
-
-        self.assertEqual(len(data["sources"]), 2)
         self.assertEqual(
-            data["sources"][0]["source"],
-            "punting.md",
+            data,
+            {"answer": expected_answer, "sources": MOCK_DOCUMENTS, "has_context": True},
         )
 
         self.assertEqual(mock_chat.call_count, 2)

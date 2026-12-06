@@ -311,31 +311,20 @@ class TestRosterComposition:
         assert "AI Analysis Unavailable" in result["analysis"]
         assert result["strategy_plan"]["options"][0]["id"] == "upgrade_depth"
 
-    def test_api_returns_full_result(
-        self, monkeypatch: pytest.MonkeyPatch, low_minute_context: dict
-    ) -> None:
-        # Patch the endpoint dependency so HTTP test never contacts Ollama.
+    def test_api_returns_full_result(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import backend.main as main
 
-        result = {
-            "analysis": "### Roster Identity\nMock AI analysis.",
-            **low_minute_context,
-            "strategy_plan": ai_service.build_strategy_plan(low_minute_context, LABELS),
-        }
-        monkeypatch.setattr(main, "analyze_roster", lambda _player_ids: result)
+        player_ids = [player.id for player in player_service.get_all_players()[:12]]
+        monkeypatch.setattr(
+            ai_service, "generate_roster_ai", lambda _prompt, _ctx: None
+        )
+        expected = ai_service.analyze_roster(player_ids)
 
         with TestClient(main.app) as client:
-            response = client.post(
-                "/roster/analyze", json={"player_ids": list(range(1, 16))}
-            )
+            response = client.post("/roster/analyze", json={"player_ids": player_ids})
 
         assert response.status_code == 200, response.text
-        body = response.json()
-        assert "strategy_plan" in body
-        assert "roster_profile" in body
-        assert "roster_diagnostics" in body
-        assert "analysis" in body
-        assert len(body["strategy_plan"]["options"]) == 2
+        assert response.json() == expected
 
     def test_api_rejects_roster_with_fewer_than_twelve_players(self) -> None:
         import backend.main as main
