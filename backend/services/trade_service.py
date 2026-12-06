@@ -1,5 +1,6 @@
 from backend.services import player_service, roster_service
 from backend.services.player_service import PlayerDataset
+from backend.services.trade_summary import format_trade_summary
 
 
 def analyze_trade(
@@ -65,3 +66,25 @@ def analyze_trade(
         "outgoing_player_ids": outgoing_player_ids,
         "incoming_player_ids": incoming_player_ids,
     }
+
+
+def generate_trade_analysis(
+    trade_result: dict, *, dataset: PlayerDataset | None = None
+) -> str:
+    if not trade_result:
+        raise ValueError("Trade results cannot be empty.")
+
+    dataset = dataset if dataset is not None else player_service.get_player_dataset()
+    outgoing_names = _get_player_names(trade_result["outgoing_player_ids"], dataset)
+    incoming_names = _get_player_names(trade_result["incoming_player_ids"], dataset)
+    return format_trade_summary(trade_result["changes"], outgoing_names, incoming_names)
+
+
+def _get_player_names(player_ids: list[int], dataset: PlayerDataset) -> list[str]:
+    names = []
+    for player_id in player_ids:
+        player = dataset.get_player_by_id(player_id)
+        if player is not None:
+            names.append(player.name)
+
+    return names

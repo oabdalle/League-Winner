@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.models import Player
-from backend.services import ai_service, player_service, roster_service
+from backend.services import ai_service, player_service, roster_service, roster_strategy
 
 LABELS = {
     "points": "Points",
@@ -182,7 +182,7 @@ class TestRosterComposition:
     def test_strategy_prioritizes_very_weak_and_protects_strengths(
         self, big_man_context: dict
     ) -> None:
-        plan = ai_service.build_strategy_plan(big_man_context, LABELS)
+        plan = roster_strategy.build_strategy_plan(big_man_context, LABELS)
         assert plan["primary_weakness"] == "FT%"
         assert plan["severity"] == "very weak"
         assert {"FG%", "Rebounds", "Blocks"}.issubset(set(plan["protect"]))
@@ -199,7 +199,7 @@ class TestRosterComposition:
         assert profile["flagged_count"] == 4
         assert profile["high_risk"] is True
 
-        plan = ai_service.build_strategy_plan(low_minute_context, LABELS)
+        plan = roster_strategy.build_strategy_plan(low_minute_context, LABELS)
         titles = [option["title"] for option in plan["options"]]
         assert plan["primary_weakness"] == "Points"
         assert titles == [
@@ -223,7 +223,7 @@ class TestRosterComposition:
         context["roster_profile"] = roster_service.get_roster_profile(
             [make_player(i, f"Healthy {i}") for i in range(1, 16)]
         )
-        plan = ai_service.build_strategy_plan(context, LABELS)
+        plan = roster_strategy.build_strategy_plan(context, LABELS)
         assert plan["primary_weakness"] == "Points"
         assert plan["severity"] == "average"
         assert [option["title"] for option in plan["options"]] == [
@@ -236,7 +236,7 @@ class TestRosterComposition:
         self, low_minute_context: dict
     ) -> None:
         context = dict(low_minute_context)
-        context["strategy_plan"] = ai_service.build_strategy_plan(context, LABELS)
+        context["strategy_plan"] = roster_strategy.build_strategy_plan(context, LABELS)
         prompt = ai_service.build_roster_prompt(context)
         assert (
             "OPTION 1\nID: upgrade_depth\nTitle: Upgrade Low-Production Roster Spots"
@@ -380,7 +380,7 @@ class TestRosterComposition:
         self, big_man_context: dict, low_minute_context: dict
     ) -> None:
         for context in (big_man_context, low_minute_context):
-            plan = ai_service.build_strategy_plan(context, LABELS)
+            plan = roster_strategy.build_strategy_plan(context, LABELS)
             ids = [option["id"] for option in plan["options"]]
             assert all(isinstance(option_id, str) and option_id for option_id in ids)
             assert len(ids) == len(set(ids))

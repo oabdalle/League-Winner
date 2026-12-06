@@ -26,11 +26,11 @@ from backend.services.ai_service import (
     generate_response,
     analyze_player,
     analyze_roster,
-    generate_trade_analysis,
 )
 from backend.services.analytics_service import get_player_category_ranks
 from backend.services.roster_service import UnknownRosterPlayerError
 from backend.services.trade_service import analyze_trade as calculate_trade
+from backend.services.trade_service import generate_trade_analysis
 
 app = FastAPI(
     title="LeagueWinner API",

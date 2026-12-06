@@ -9,12 +9,7 @@ from unittest.mock import Mock
 client = TestClient(app)
 
 
-def test_trade_endpoint_one_for_one(monkeypatch):
-    monkeypatch.setattr(
-        "backend.main.generate_trade_analysis",
-        lambda result, *, dataset: "Mock trade analysis",
-    )
-
+def test_trade_endpoint_one_for_one():
     players = get_all_players()
     player_ids = [player.id for player in players]
 
@@ -35,7 +30,8 @@ def test_trade_endpoint_one_for_one(monkeypatch):
     assert len(data["analysis"]["after"]) == 9
     assert len(data["analysis"]["changes"]) == 9
     assert len(data["analysis"]["updated_roster_player_ids"]) == 12
-    assert data["ai_analysis"] == "Mock trade analysis"
+    assert f"**Outgoing:** {players[0].name}" in data["ai_analysis"]
+    assert f"**Incoming:** {players[12].name}" in data["ai_analysis"]
 
 
 def test_trade_endpoint_rejects_invalid_trade():
@@ -290,12 +286,10 @@ def test_trade_endpoint_unexpected_service_error(
     mock_trade_ai.assert_not_called()
 
 
-def test_trade_endpoint_ai_failure(
+def test_trade_endpoint_summary_failure(
     trade_payload, mock_trade_ai
 ):
-    mock_trade_ai.side_effect = RuntimeError(
-        "Ollama unavailable"
-    )
+    mock_trade_ai.side_effect = RuntimeError("Unable to format trade summary")
 
     response = client.post(
         "/trade/analyze",
