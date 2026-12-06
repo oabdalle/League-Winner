@@ -2,21 +2,25 @@ from backend.services import player_service, analytics_service
 from backend.models import Player
 
 
-def get_rostered_players(player_ids: list[int]) -> list[Player] | None:
+class UnknownRosterPlayerError(ValueError):
+    """A roster contains an ID outside the player dataset."""
+
+
+def get_rostered_players(player_ids: list[int]) -> list[Player]:
     rostered_players = []
 
     for player_id in player_ids:
         player = player_service.get_player_by_id(player_id)
 
         if player is None:
-            raise ValueError("Player not found!")
+            raise UnknownRosterPlayerError(f"Player not found: {player_id}")
 
         rostered_players.append(player)
 
     return rostered_players
 
 
-def calculate_roster_stats(player_ids: list[int]) -> dict[str, float]:
+def calculate_roster_stats(player_ids: list[int]) -> dict[str, float | None]:
     rostered_players = get_rostered_players(player_ids)
 
     points = 0
@@ -44,8 +48,8 @@ def calculate_roster_stats(player_ids: list[int]) -> dict[str, float]:
         ft_made += player.ft_made
         ft_attempted += player.ft_attempted
 
-    fg_percentage = (fg_made / fg_attempted) * 100
-    ft_percentage = (ft_made / ft_attempted) * 100
+    fg_percentage = (fg_made / fg_attempted) * 100 if fg_attempted else None
+    ft_percentage = (ft_made / ft_attempted) * 100 if ft_attempted else None
 
     return {
         "points": points,

@@ -19,6 +19,7 @@ from backend.services.ai_service import (
     generate_trade_analysis,
 )
 from backend.services.analytics_service import get_player_category_ranks
+from backend.services.roster_service import UnknownRosterPlayerError
 from backend.services.trade_service import analyze_trade as calculate_trade
 
 import json
@@ -122,7 +123,10 @@ def get_player_ranks(player_id: int):
 
 @app.post("/roster/analyze")
 def analyze_roster_endpoint(request: RosterRequest):
-    return analyze_roster(request.player_ids)
+    try:
+        return analyze_roster(request.player_ids)
+    except UnknownRosterPlayerError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @app.post("/trade/analyze")

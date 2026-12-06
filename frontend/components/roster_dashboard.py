@@ -40,7 +40,9 @@ def render_roster_stats(result: dict):
         value = roster_stats[category]
         label = CATEGORY_LABELS[category]
 
-        if category in {"fg_percentage", "ft_percentage"}:
+        if value is None:
+            formatted_value = "N/A"
+        elif category in {"fg_percentage", "ft_percentage"}:
             formatted_value = f"{value:.2f}%"
         else:
             formatted_value = f"{value:.1f}"

@@ -346,6 +346,49 @@ class TestRosterComposition:
             )
         assert response.status_code == 422
 
+    def test_api_rejects_unknown_roster_player(self, monkeypatch) -> None:
+        from backend.main import app
+
+        players = [make_player(i, f"Player {i}") for i in range(1, 12)]
+        monkeypatch.setattr(
+            roster_service.player_service, "get_all_players", lambda: players
+        )
+
+        with TestClient(app) as client:
+            response = client.post(
+                "/roster/analyze", json={"player_ids": list(range(1, 13))}
+            )
+
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Player not found: 12"
+
+    def test_api_reports_unavailable_shooting_percentage(self, monkeypatch) -> None:
+        from backend.main import app
+
+        players = [
+            make_player(i, f"Player {i}").model_copy(
+                update={"ft_attempted": 0.0, "ft_made": 0.0, "ft_pct": 0.0}
+            )
+            for i in range(1, 13)
+        ]
+        monkeypatch.setattr(
+            roster_service.player_service, "get_all_players", lambda: players
+        )
+        monkeypatch.setattr(
+            ai_service, "generate_roster_ai", lambda _prompt, _ctx: None
+        )
+
+        with TestClient(app) as client:
+            response = client.post(
+                "/roster/analyze", json={"player_ids": list(range(1, 13))}
+            )
+
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["roster_stats"]["ft_percentage"] is None
+        assert result["roster_stats"]["fg_percentage"] == 50.0
+        assert set(result["roster_scores"]) == set(LABELS)
+
     def test_strategy_ids_are_unique_within_each_plan(
         self, big_man_context: dict, low_minute_context: dict
     ) -> None:

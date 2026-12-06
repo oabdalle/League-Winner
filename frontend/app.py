@@ -826,6 +826,7 @@ with trade_tab:
             and len(incoming_ids) > 0
             and 12 <= updated_roster_size <= 15
         )
+        trade_key = (tuple(roster_ids), tuple(outgoing_ids), tuple(incoming_ids))
 
         if st.button(
             "Analyze Trade",
@@ -833,8 +834,7 @@ with trade_tab:
             disabled=not trade_ready,
             key="analyze_trade",
         ):
-            st.session_state.pop("trade_analysis", None)
-            st.session_state.pop("trade_ai_analysis", None)
+            st.session_state.pop("trade_result", None)
 
             with st.spinner("Analyzing proposed trade..."):
                 try:
@@ -850,17 +850,18 @@ with trade_tab:
 
                     response.raise_for_status()
 
-                    response_data = response.json()
-
-                    st.session_state["trade_analysis"] = response_data["analysis"]
-
-                    st.session_state["trade_ai_analysis"] = response_data["ai_analysis"]
+                    st.session_state["trade_result"] = {
+                        "inputs": trade_key,
+                        "response": response.json(),
+                    }
 
                 except requests.RequestException as error:
                     st.error(f"Unable to analyze trade: {error}")
 
-        if "trade_analysis" in st.session_state:
-            result = st.session_state["trade_analysis"]
+        saved_trade = st.session_state.get("trade_result")
+        if saved_trade is not None and saved_trade["inputs"] == trade_key:
+            response_data = saved_trade["response"]
+            result = response_data["analysis"]
 
             st.divider()
             st.subheader("Trade Results")
@@ -900,10 +901,9 @@ with trade_tab:
                 "Positive changes indicate improvement, including for turnovers."
             )
 
-            if "trade_ai_analysis" in st.session_state:
-                st.divider()
-                st.subheader("LeagueWinner Trade Analysis")
-                st.markdown(st.session_state["trade_ai_analysis"])
+            st.divider()
+            st.subheader("LeagueWinner Trade Analysis")
+            st.markdown(response_data["ai_analysis"])
 
     except requests.RequestException as error:
         st.error(f"Unable to load players: {error}")
