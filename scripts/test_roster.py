@@ -15,18 +15,23 @@ player_ids = [
     1631096,
 ]
 
-result = roster_service.get_roster_analysis(player_ids)
+def main():
+    result = roster_service.get_roster_analysis(player_ids)
 
-print("ROSTER STATISTICS:")
-print(result["roster_stats"])
+    print("ROSTER STATISTICS:")
+    print(result["roster_stats"])
 
-print("\nCATEGORY Z-SCORES:")
-print(result["roster_scores"])
+    print("\nCATEGORY Z-SCORES:")
+    print(result["roster_scores"])
 
-print("\nCATEGORY CLASSIFICATIONS:")
-print(result["category_classifications"])
+    print("\nCATEGORY CLASSIFICATIONS:")
+    print(result["category_classifications"])
 
-response = ai_service.analyze_roster(player_ids)
+    response = ai_service.analyze_roster(player_ids)
 
-print("\nAI ROSTER OVERVIEW:")
-print(response)
+    print("\nAI ROSTER OVERVIEW:")
+    print(response)
+
+
+if __name__ == "__main__":
+    main()

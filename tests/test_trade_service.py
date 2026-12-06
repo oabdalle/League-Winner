@@ -291,7 +291,7 @@ def test_trade_category_keys(player_ids):
     assert set(result["changes"]) == expected_categories
 
 
-def test_trade_changes_match_player_z_scores(player_ids):
+def test_trade_changes_match_roster_averaged_player_z_scores(player_ids):
     from backend.services import analytics_service
     from backend.services import player_service
 
@@ -319,8 +319,9 @@ def test_trade_changes_match_player_z_scores(player_ids):
         )
     )
 
+    roster = player_ids[:12]
     result = analyze_trade(
-        roster_player_ids=player_ids[:12],
+        roster_player_ids=roster,
         outgoing_player_ids=[player_ids[0]],
         incoming_player_ids=[player_ids[12]],
     )
@@ -328,7 +329,7 @@ def test_trade_changes_match_player_z_scores(player_ids):
     for category in outgoing_scores:
         expected_change = (
             incoming_scores[category] - outgoing_scores[category]
-        )
+        ) / len(roster)
 
         assert result["changes"][category] == pytest.approx(
             expected_change,

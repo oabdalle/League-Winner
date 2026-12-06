@@ -3,7 +3,7 @@ from backend.services.player_service import get_all_players
 from backend.services.trade_service import analyze_trade
 
 
-def test_trade_rag_returns_strategy_analysis():
+def test_trade_rag_returns_strategy_analysis(requires_strategy_index):
     players = get_all_players()
     player_ids = [player.id for player in players]
 

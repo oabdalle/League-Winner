@@ -1,3 +1,5 @@
+import pytest
+
 from backend.services import ai_service, roster_service
 
 PLAYER_IDS = [
@@ -16,10 +18,14 @@ PLAYER_IDS = [
 ]
 
 
+@pytest.mark.usefixtures("requires_ollama")
 def test_roster_ai():
 
     response = ai_service.analyze_roster(PLAYER_IDS)
     result = roster_service.get_roster_analysis(PLAYER_IDS)
+
+    assert response["roster_scores"] == result["roster_scores"]
+    assert response["analysis"]
 
     for category, data in sorted(
         result["roster_diagnostics"].items(), key=lambda item: item[1]["rank"]

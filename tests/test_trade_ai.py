@@ -1,30 +1,12 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from backend.services import ai_service
 
 
-def test_trade_analysis_includes_retrieved_strategy(monkeypatch):
-    monkeypatch.setattr(
-        ai_service,
-        "analyze_trade_strategy",
-        lambda result: {
-            "answer": "Strong rebound and block builds can support a punt-assist strategy.",
-            "sources": [],
-            "has_context": True,
-        },
-    )
-
-    captured_prompt = {}
-
-    def mock_generate_response(prompt):
-        captured_prompt["prompt"] = prompt
-        return "Mock trade assessment"
-
-    monkeypatch.setattr(
-        ai_service,
-        "generate_response",
-        mock_generate_response,
-    )
+def test_trade_analysis_summarizes_changes_without_ollama(monkeypatch):
+    chat = Mock()
+    monkeypatch.setattr(ai_service, "chat", chat)
 
     monkeypatch.setattr(
         ai_service.player_service,
@@ -35,14 +17,20 @@ def test_trade_analysis_includes_retrieved_strategy(monkeypatch):
     trade_result = {
         "outgoing_player_ids": [1],
         "incoming_player_ids": [2],
-        "before": {"rebounds": 1.0},
-        "after": {"rebounds": 2.0},
-        "changes": {"rebounds": 1.0},
+        "changes": {"rebounds": 1.0, "blocks": -0.5, "assists": 0.01},
     }
 
     result = ai_service.generate_trade_analysis(trade_result)
 
-    assert result == "Mock trade assessment"
-    assert "Strong rebound and block builds" in captured_prompt["prompt"]
-    assert "Player 1" in captured_prompt["prompt"]
-    assert "Player 2" in captured_prompt["prompt"]
+    assert result == (
+        "### Trade Overview\n"
+        "**Outgoing:** Player 1\n\n"
+        "**Incoming:** Player 2\n\n"
+        "Improved: **1** · Declined: **1** · Approximately unchanged: **1**\n\n"
+        "**Takeaway:** The roster improves Rebounds but takes its biggest losses in Blocks.\n\n"
+        "**Biggest gain:** Rebounds (+1.000)\n\n"
+        "**Biggest loss:** Blocks (-0.500)\n\n"
+        "### Category Improvements\n- Rebounds (+1.000)\n\n"
+        "### Category Declines\n- Blocks (-0.500)"
+    )
+    chat.assert_not_called()

@@ -1,3 +1,5 @@
+import pytest
+
 from backend.services import rag_service
 
 QUESTIONS = [
@@ -9,6 +11,7 @@ QUESTIONS = [
 ]
 
 
+@pytest.mark.usefixtures("requires_strategy_index")
 def test_rag_retrieval():
 
     for question in QUESTIONS:
