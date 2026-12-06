@@ -7,6 +7,7 @@ from backend.services.rag_service import (
     answer_strategy_question,
     format_retrieved_context,
     validate_citations,
+    UNSUPPORTED_ANSWER,
 )
 
 
@@ -87,10 +88,7 @@ class TestRAGService(unittest.TestCase):
         self.assertFalse(result["has_context"])
         self.assertEqual(result["sources"], [])
 
-        self.assertIn(
-            "couldn't find enough information",
-            result["answer"],
-        )
+        self.assertEqual(result["answer"], UNSUPPORTED_ANSWER)
 
         mock_chat.assert_not_called()
 
@@ -177,10 +175,7 @@ class TestRAGService(unittest.TestCase):
         self.assertFalse(result["has_context"])
         self.assertEqual(result["sources"], [])
 
-        self.assertIn(
-            "couldn't find enough relevant information",
-            result["answer"],
-        )
+        self.assertEqual(result["answer"], UNSUPPORTED_ANSWER)
 
         mock_chat.assert_called_once()
 

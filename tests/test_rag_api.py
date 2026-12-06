@@ -7,25 +7,22 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend.services import rag_service
 
+
 client = TestClient(app)
 
 
 MOCK_DOCUMENTS = [
     {
-        {
-            "content": "Punting assists means deliberately deprioritizing assists...",
-            "source": "punting.md",
-            "title": "Punt Assists",
-            "chunk_id": "punting-assists-001",
-        }
+        "content": "Punting assists means deliberately deprioritizing assists...",
+        "source": "punting.md",
+        "title": "Punt Assists",
+        "chunk_id": "punting-assists-001",
     },
     {
-        {
-            "content": "Punting assists means you should focus on bigs...",
-            "source": "punting.md",
-            "title": "Punt Assists",
-            "chunk_id": "punting-assists-002",
-        }
+        "content": "Punting assists means you should focus on bigs...",
+        "source": "punting.md",
+        "title": "Punt Assists",
+        "chunk_id": "punting-assists-002",
     },
 ]
 
@@ -38,19 +35,26 @@ class TestRAGAPI(unittest.TestCase):
 
     def test_strategy_endpoint_returns_answer_and_sources(self):
 
-        mock_ollama_response = SimpleNamespace(
-            message=SimpleNamespace(
-                content=(
-                    "Punting assists can be effective when your roster "
-                    "has stronger categories to build around. [1]"
-                )
-            )
+        expected_answer = (
+            "Punting assists can be effective when your roster "
+            "has stronger categories to build around."
+        )
+
+        mock_relevance_response = SimpleNamespace(
+            message=SimpleNamespace(content="YES")
+        )
+
+        mock_answer_response = SimpleNamespace(
+            message=SimpleNamespace(content=expected_answer)
         )
 
         with patch(
             "backend.services.rag_service.chat",
-            return_value=mock_ollama_response,
-        ):
+            side_effect=[
+                mock_relevance_response,
+                mock_answer_response,
+            ],
+        ) as mock_chat:
 
             with patch(
                 "backend.main.answer_strategy_question",
@@ -74,12 +78,15 @@ class TestRAGAPI(unittest.TestCase):
         self.assertIn("answer", data)
         self.assertIn("sources", data)
         self.assertTrue(data["has_context"])
+        self.assertEqual(data["answer"], expected_answer)
 
         self.assertEqual(len(data["sources"]), 2)
         self.assertEqual(
             data["sources"][0]["source"],
             "punting.md",
         )
+
+        self.assertEqual(mock_chat.call_count, 2)
 
     def test_strategy_endpoint_rejects_empty_question(self):
 
