@@ -1224,12 +1224,11 @@ def generate_trade_analysis(trade_result: dict) -> str:
         label, change = declines[0]
         overview += f"\n\n**Biggest loss:** {label} ({change:+.3f})"
 
-    improvements_text = "\n".join(
-        f"- {label} ({change:+.3f})" for label, change in improvements
-    )
-    declines_text = "\n".join(
-        f"- {label} ({change:+.3f})" for label, change in declines
-    )
+    def format_category_changes(changes: list[tuple[str, float]]) -> str:
+        return "\n".join(f"- {label} ({change:+.3f})" for label, change in changes)
+
+    improvements_text = format_category_changes(improvements)
+    declines_text = format_category_changes(declines)
 
     return "\n\n".join(
         [
