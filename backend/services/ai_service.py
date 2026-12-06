@@ -1,6 +1,8 @@
 import re
 import logging
+import json
 
+from typing import Literal
 from ollama import chat
 from backend.services import player_service, analytics_service, roster_service
 from backend.services.rag_service import analyze_trade_strategy
@@ -853,6 +855,10 @@ def build_roster_prompt(roster_context: dict) -> str:
     - You must independently select the preferred strategy.
     - Return valid JSON only, without Markdown headings.
     - Keep the basketball analysis detailed but avoid repetition.
+    - Use the exact strategy ID only in recommended_option_id.
+    - In prose fields, refer to strategy options by their supplied Title.
+      For example, write "Upgrade Low-Production Roster Spots"
+      instead of "upgrade_depth".
     """
 
 
@@ -900,6 +906,23 @@ class RosterAIResponse(BaseModel):
     recommended_option_id: str = Field(min_length=1)
     recommendation_reason: str = Field(min_length=1)
     strategy_risks: str = Field(min_length=1)
+
+
+class RosterReviewIssue(BaseModel):
+    issue_type: Literal[
+        "classification_mismatch",
+        "recommendation_contradiction",
+        "unsupported_tradeoff",
+        "strategy_misunderstanding",
+        "participation_overclaim",
+    ]
+
+    quote: str = Field(min_length=1)
+    explanation: str = Field(min_length=1)
+
+
+class RosterAIReview(BaseModel):
+    issues: list[RosterReviewIssue]
 
 
 CATEGORY_ALIASES = {
@@ -988,6 +1011,58 @@ def validate_roster_ai_response(
     return list(dict.fromkeys(errors))
 
 
+def review_roster_ai_response(
+    prompt: str, analysis: RosterAIResponse
+) -> RosterAIReview:
+    review_prompt = f"""
+    Review the candidate roster analysis against the original roster
+    data and rules. Return only a JSON object with an "issues" list.
+    Return {{"issues": []}} if you find no clear errors.
+
+    Report only these issue types:
+    - classification_mismatch: A category label conflicts with Python's classification.
+    - recommendation_contradiction: The explanation conflicts with the selected option.
+    - unsupported_tradeoff: The analysis asserts an outcome the roster data does not support.
+    - strategy_misunderstanding: The analysis misstates what a strategy does.
+    - participation_overclaim: The analysis overstates what historical games or minutes show.
+
+    For each issue, copy a verbatim quote from one narrative field and
+    explain the conflict with the roster data or rules. Flag clear errors.
+    A reasonable preference for one available option is acceptable.
+
+    ORIGINAL ROSTER PROMPT
+    {prompt}
+
+    CANDIDATE ANALYSIS
+    {analysis.model_dump_json(indent=2)}
+    """
+
+    response = chat(
+        model="llama3.2:3b",
+        messages=[{"role": "user", "content": review_prompt}],
+        format=RosterAIReview.model_json_schema(),
+        options={"temperature": 0, "seed": 42},
+    )
+
+    review = RosterAIReview.model_validate_json(response.message.content)
+
+    narrative_fields = (
+        analysis.roster_identity,
+        analysis.strategic_tradeoffs,
+        analysis.recommendation_reason,
+        analysis.strategy_risks,
+    )
+
+    return RosterAIReview(
+        issues=[
+            issue
+            for issue in review.issues
+            if issue.quote.strip()
+            and any(issue.quote.strip() in field for field in narrative_fields)
+        ]
+    )
+
+
 def generate_roster_ai(prompt: str, roster_context: dict) -> RosterAIResponse | None:
 
     allowed_ids = {
@@ -1025,6 +1100,21 @@ def generate_roster_ai(prompt: str, roster_context: dict) -> RosterAIResponse | 
                 attempt + 1,
                 analysis.recommended_option_id,
             )
+
+            try:
+                review = review_roster_ai_response(prompt, analysis)
+                logger.info(
+                    "Roster AI review completed with %d issues", len(review.issues)
+                )
+                for issue in review.issues:
+                    logger.info(
+                        "Roster AI review flagged %s. Quote=%r. Explanation=%s",
+                        issue.issue_type,
+                        issue.quote,
+                        issue.explanation,
+                    )
+            except Exception:
+                logger.warning("Roster AI review failed", exc_info=True)
 
             return analysis
 
