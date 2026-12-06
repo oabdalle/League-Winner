@@ -1,6 +1,7 @@
 import requests
 import streamlit as st
 
+from components.player_picker import build_player_labels
 from services.player_api import API_BASE_URL, load_players
 
 
@@ -13,21 +14,18 @@ def render_trade_analyzer() -> None:
     )
 
     try:
-        players = load_players()
+        player_labels = build_player_labels(load_players())
 
-        player_options = {
-            f"{player['name']} ({player['team']})": player["id"] for player in players
-        }
-
-        selected_roster = st.multiselect(
+        roster_ids = st.multiselect(
             "Select your current roster",
-            options=list(player_options.keys()),
+            options=list(player_labels),
+            format_func=player_labels.__getitem__,
             max_selections=15,
             placeholder="Search NBA players...",
             key="trade_roster",
         )
 
-        roster_count = len(selected_roster)
+        roster_count = len(roster_ids)
 
         st.write(f"Roster size: {roster_count}/15")
 
@@ -36,32 +34,28 @@ def render_trade_analyzer() -> None:
                 f"Select {12 - roster_count} more players " "to build a valid roster."
             )
 
-        roster_ids = [player_options[player] for player in selected_roster]
-
         st.divider()
         st.subheader("Proposed Trade")
 
-        outgoing_players = st.multiselect(
+        outgoing_ids = st.multiselect(
             "Players you are trading away",
-            options=selected_roster,
+            options=roster_ids,
+            format_func=player_labels.__getitem__,
             placeholder="Select outgoing players...",
             key="trade_outgoing",
         )
 
         available_incoming = [
-            player for player in player_options if player not in selected_roster
+            player_id for player_id in player_labels if player_id not in roster_ids
         ]
 
-        incoming_players = st.multiselect(
+        incoming_ids = st.multiselect(
             "Players you are receiving",
             options=available_incoming,
+            format_func=player_labels.__getitem__,
             placeholder="Select incoming players...",
             key="trade_incoming",
         )
-
-        outgoing_ids = [player_options[player] for player in outgoing_players]
-
-        incoming_ids = [player_options[player] for player in incoming_players]
 
         updated_roster_size = roster_count - len(outgoing_ids) + len(incoming_ids)
 

@@ -1,8 +1,8 @@
-from html import escape
-
 import requests
 import streamlit as st
 
+from components.player_picker import build_player_labels
+from components.player_summary import render_player_summary
 from services.player_api import API_BASE_URL, load_player, load_players, load_ranks
 
 
@@ -11,50 +11,21 @@ def render_player_overview() -> None:
         st.header("Player Overview")
         st.caption("Analyze NBA players and their nine-category fantasy performance.")
 
-        players = load_players()
+        player_labels = build_player_labels(load_players())
 
-        player_options = {
-            f"{player['name']} ({player['team']})": player["id"] for player in players
-        }
-
-        selected_player = st.selectbox(
+        player_id = st.selectbox(
             "Select an NBA player",
-            options=list(player_options.keys()),
+            options=list(player_labels),
+            format_func=player_labels.__getitem__,
             index=None,
             placeholder="Search for a Player...",
         )
 
-        if selected_player:
-            player_id = player_options[selected_player]
-
+        if player_id is not None:
+            player_label = player_labels[player_id]
             player_data = load_player(player_id)
 
-            safe_name = escape(str(player_data["name"]))
-            safe_team = escape(str(player_data["team"]))
-            st.markdown(
-                f"""
-                <div style="background:#fff;border:1px solid #dce3ec;border-left:5px solid #d7193f;border-radius:9px;padding:13px 17px;margin:.35rem 0 .85rem 0;box-shadow:0 2px 7px rgba(15,35,65,.045);">
-                    <div style="font-size:1.12rem;font-weight:800;color:#17243a;">{safe_name}</div>
-                    <div style="font-size:.8rem;font-weight:700;color:#c51d3a;margin-top:2px;">{safe_team}</div>
-                    <div style="font-size:.76rem;color:#64748b;margin-top:7px;">Games Played: {player_data['games_played']}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-            stat_columns = st.columns(6)
-            stat_items = [
-                ("PTS", player_data["points"]),
-                ("REB", player_data["rebounds"]),
-                ("AST", player_data["assists"]),
-                ("STL", player_data["steals"]),
-                ("BLK", player_data["blocks"]),
-                ("3PM", player_data["threes_made"]),
-            ]
-            for column, (label, value) in zip(stat_columns, stat_items):
-                with column:
-                    stat_html = f'<div class="lw-stat-card"><span class="lw-stat-label">{escape(str(label))}</span><span class="lw-stat-value">{escape(str(value))}</span></div>'
-                    st.markdown(stat_html, unsafe_allow_html=True)
+            render_player_summary(player_data)
 
             st.divider()
             st.subheader("2024–25 Fantasy Category Rankings")
@@ -90,62 +61,30 @@ def render_player_overview() -> None:
             compare_label = None
 
             if st.checkbox("Compare with another player", key="compare_player_toggle"):
-                compare_player = st.selectbox(
+                compare_player_id = st.selectbox(
                     "Compare with",
                     options=[
-                        name for name in player_options if name != selected_player
+                        other_id for other_id in player_labels if other_id != player_id
                     ],
+                    format_func=player_labels.__getitem__,
                     index=None,
                     placeholder="Search for a Player...",
                     key="compare_player",
                 )
 
-                if compare_player:
-                    compare_player_id = player_options[compare_player]
-                    compare_label = compare_player
+                if compare_player_id is not None:
+                    compare_label = player_labels[compare_player_id]
 
                     compare_data = load_player(compare_player_id)
                     compare_ranks = load_ranks(compare_player_id)
 
                     st.divider()
 
-                    compare_name = escape(str(compare_data["name"]))
-                    compare_team = escape(str(compare_data["team"]))
-                    st.markdown(
-                        f"""
-                        <div style="background:#fff;border:1px solid #dce3ec;border-left:5px solid #d7193f;border-radius:9px;padding:13px 17px;margin:.35rem 0 .85rem 0;box-shadow:0 2px 7px rgba(15,35,65,.045);">
-                            <div style="font-size:1.12rem;font-weight:800;color:#17243a;">{compare_name}</div>
-                            <div style="font-size:.8rem;font-weight:700;color:#c51d3a;margin-top:2px;">{compare_team}</div>
-                            <div style="font-size:.76rem;color:#64748b;margin-top:7px;">Games Played: {compare_data['games_played']}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-
-                    compare_stat_items = [
-                        ("PTS", compare_data["points"]),
-                        ("REB", compare_data["rebounds"]),
-                        ("AST", compare_data["assists"]),
-                        ("STL", compare_data["steals"]),
-                        ("BLK", compare_data["blocks"]),
-                        ("3PM", compare_data["threes_made"]),
-                    ]
-                    compare_stat_columns = st.columns(6)
-                    for column, (label, value) in zip(
-                        compare_stat_columns, compare_stat_items
-                    ):
-                        with column:
-                            compare_stat_html = (
-                                f'<div class="lw-stat-card">'
-                                f'<span class="lw-stat-label">{escape(str(label))}</span>'
-                                f'<span class="lw-stat-value">{escape(str(value))}</span>'
-                                f"</div>"
-                            )
-                            st.markdown(compare_stat_html, unsafe_allow_html=True)
+                    render_player_summary(compare_data)
 
                     st.markdown("**Category Ranks Comparison** (lower is better)")
 
-                    wins = {selected_player: 0, compare_label: 0}
+                    wins = {player_id: 0, compare_player_id: 0}
                     rank_rows = []
 
                     for category, label in category_labels.items():
@@ -156,18 +95,18 @@ def render_player_overview() -> None:
 
                         if rank is not None and other_rank is not None:
                             if rank < other_rank:
-                                edge = selected_player
-                                wins[selected_player] += 1
+                                edge = player_label
+                                wins[player_id] += 1
                             elif other_rank < rank:
                                 edge = compare_label
-                                wins[compare_label] += 1
+                                wins[compare_player_id] += 1
                             else:
                                 edge = "Tie"
 
                         rank_rows.append(
                             {
                                 "Category": label,
-                                selected_player: rank,
+                                player_label: rank,
                                 compare_label: other_rank,
                                 "Edge": edge,
                             }
@@ -176,8 +115,8 @@ def render_player_overview() -> None:
                     st.table(rank_rows)
 
                     st.caption(
-                        f"{selected_player} leads {wins[selected_player]} categories, "
-                        f"{compare_label} leads {wins[compare_label]}."
+                        f"{player_label} leads {wins[player_id]} categories, "
+                        f"{compare_label} leads {wins[compare_player_id]}."
                     )
 
             st.divider()

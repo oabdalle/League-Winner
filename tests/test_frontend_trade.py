@@ -9,7 +9,11 @@ def test_trade_results_follow_submitted_players(monkeypatch):
 
     players = Mock()
     players.json.return_value = [
-        {"id": player_id, "name": f"Player {player_id}", "team": "TEST"}
+        {
+            "id": player_id,
+            "name": f"Player {player_id}" if player_id < 13 else "Same Player",
+            "team": "TEST",
+        }
         for player_id in range(1, 15)
     ]
     load_players = Mock(return_value=players)
@@ -54,15 +58,17 @@ def test_trade_results_follow_submitted_players(monkeypatch):
     ]
     load_players.assert_called_once_with("http://127.0.0.1:8000/players", timeout=10)
 
-    app.multiselect(key="trade_roster").set_value(
-        [f"Player {player_id} (TEST)" for player_id in range(1, 13)]
-    ).run()
-    app.multiselect(key="trade_outgoing").set_value(["Player 1 (TEST)"]).run()
-    app.multiselect(key="trade_incoming").set_value(["Player 13 (TEST)"]).run()
+    app.multiselect(key="trade_roster").set_value(list(range(1, 13))).run()
+    app.multiselect(key="trade_outgoing").set_value([1]).run()
+    assert app.multiselect(key="trade_incoming").options == [
+        "Same Player (TEST) — ID 13",
+        "Same Player (TEST) — ID 14",
+    ]
+    app.multiselect(key="trade_incoming").set_value([13]).run()
     app.button(key="analyze_trade").click().run()
     assert "Summary for Player 13." in [item.value for item in app.markdown]
 
-    app.multiselect(key="trade_incoming").set_value(["Player 14 (TEST)"]).run()
+    app.multiselect(key="trade_incoming").set_value([14]).run()
     assert "Trade Results" not in [item.value for item in app.subheader]
     assert "Summary for Player 13." not in [item.value for item in app.markdown]
 

@@ -1,6 +1,7 @@
 import requests
 import streamlit as st
 
+from components.player_picker import build_player_labels
 from components.roster_dashboard import display_roster_dashboard
 from services.player_api import API_BASE_URL, load_players
 
@@ -14,20 +15,17 @@ def render_roster_composition() -> None:
     )
 
     try:
-        players = load_players()
+        player_labels = build_player_labels(load_players())
 
-        player_options = {
-            f"{player['name']} ({player['team']})": player["id"] for player in players
-        }
-
-        selected_players = st.multiselect(
+        selected_player_ids = st.multiselect(
             "Select your fantasy roster",
-            options=list(player_options.keys()),
+            options=list(player_labels),
+            format_func=player_labels.__getitem__,
             max_selections=15,
             placeholder="Search NBA players...",
         )
 
-        roster_count = len(selected_players)
+        roster_count = len(selected_player_ids)
 
         st.write(f"Players selected: {roster_count}/15")
 
@@ -35,10 +33,6 @@ def render_roster_composition() -> None:
             st.info(
                 f"Select {12 - roster_count} more players " "to analyze your roster."
             )
-
-        selected_player_ids = [
-            player_options[player_label] for player_label in selected_players
-        ]
 
         selected_roster_key = tuple(sorted(selected_player_ids))
 
